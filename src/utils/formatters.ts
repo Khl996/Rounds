@@ -4,10 +4,10 @@ import { ObservationStatus, RoundStatus, RoundType } from '../types';
 // Gregorian calendar with Latin digits: matches printed reports and the round code.
 const LOCALE = 'ar-SA-u-ca-gregory-nu-latn';
 
-const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
-const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' });
-const fullDateFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-const weekdayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const timeFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", hour: 'numeric', minute: '2-digit', hour12: true });
+const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", day: 'numeric', month: 'long' });
+const fullDateFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", day: 'numeric', month: 'long', year: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", weekday: 'long', day: 'numeric', month: 'long' });
 
 export function toDate(val: unknown): Date | null {
   if (!val) return null;
@@ -29,8 +29,14 @@ export function toMillis(val: unknown): number {
   return toDate(val)?.getTime() ?? 0;
 }
 
+const riyadhDayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Riyadh' });
+
+function riyadhDayString(d: Date): string {
+  return riyadhDayFormat.format(d);
+}
+
 function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return riyadhDayString(a) === riyadhDayString(b);
 }
 
 /** 8:12 ص */
@@ -45,20 +51,10 @@ export function formatDate(val: unknown): string {
   return d ? fullDateFormat.format(d) : '—';
 }
 
-/** 28/09/2026 */
+/** Gregorian YYYY-MM-DD day in Asia/Riyadh. */
 export function formatNumericDate(val: unknown): string {
   const d = toDate(val);
-  if (!d) return '—';
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-/** YYYY-M-D format for PDF reports, e.g. 2026-9-30 (never visually reversed) */
-export function formatPdfDate(val: unknown): string {
-  const d = toDate(val);
-  if (!d) return '—';
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  return d ? riyadhDayString(d) : '—';
 }
 
 /** اليوم / أمس / الاثنين، 28 سبتمبر (with the year when it is not the current one). */
@@ -66,11 +62,12 @@ export function formatDayLabel(val: unknown, withWeekday = true): string {
   const d = toDate(val);
   if (!d) return '—';
   const now = new Date();
-  if (isSameDay(d, now)) return 'اليوم';
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (isSameDay(d, yesterday)) return 'أمس';
-  if (d.getFullYear() !== now.getFullYear()) return fullDateFormat.format(d);
+  const dDay = riyadhDayString(d);
+  const nowDay = riyadhDayString(now);
+  if (dDay === nowDay) return 'اليوم';
+  const yesterday = new Date(now.getTime() - 86400000);
+  if (dDay === riyadhDayString(yesterday)) return 'أمس';
+  if (dDay.slice(0, 4) !== nowDay.slice(0, 4)) return fullDateFormat.format(d);
   return (withWeekday ? weekdayFormat : dayMonthFormat).format(d);
 }
 
@@ -78,15 +75,17 @@ export function formatDayLabel(val: unknown, withWeekday = true): string {
 export function formatWhen(val: unknown): string {
   const d = toDate(val);
   if (!d) return '—';
-  if (isSameDay(d, new Date())) return timeFormat.format(d);
-  const day = d.getFullYear() === new Date().getFullYear() ? dayMonthFormat.format(d) : fullDateFormat.format(d);
+  const now = new Date();
+  if (isSameDay(d, now)) return timeFormat.format(d);
+  const sameYear = riyadhDayString(d).slice(0, 4) === riyadhDayString(now).slice(0, 4);
+  const day = sameYear ? dayMonthFormat.format(d) : fullDateFormat.format(d);
   return `${day}، ${timeFormat.format(d)}`;
 }
 
-/** Stable key for grouping items by calendar day. */
+/** Stable key for grouping items by Asia/Riyadh calendar day. */
 export function dayKey(val: unknown): string {
   const d = toDate(val);
-  return d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : 'unknown';
+  return d ? riyadhDayString(d) : 'unknown';
 }
 
 interface CountForms {
@@ -159,14 +158,13 @@ export function calculateDurationMinutes(startVal: unknown, endVal?: unknown): n
   return minutesBetween(startVal, endVal) ?? 0;
 }
 
-export const ROUND_TYPE_LABEL: Record<string, string> = {
-  maintenance: 'صيانة',
+export const ROUND_TYPE_LABEL: Record<RoundType, string> = {
+  supervisory: 'إشرافية', maintenance: 'صيانة',
   cleaning: 'نظافة',
-  general: 'إشرافية',
 };
 
-export function roundTitle(_type?: unknown): string {
-  return 'جولة إشرافية';
+export function roundTitle(type: RoundType): string {
+  return `جولة ${ROUND_TYPE_LABEL[type] ?? ''}`.trim();
 }
 
 export const ROUND_STATUS_LABEL: Record<RoundStatus, string> = {
@@ -195,3 +193,4 @@ export function normalizeArabic(text: string): string {
     .replace(/ة/g, 'ه')
     .trim();
 }
+

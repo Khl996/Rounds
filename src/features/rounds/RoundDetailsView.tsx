@@ -1,6 +1,7 @@
+import { t as tr } from '../../language';
 import React, { useState } from 'react';
 import { ArrowRight, FileText } from 'lucide-react';
-import { Observation, Round } from '../../types';
+import { LocationItem, Observation, Round } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { ObservationRow } from '../observations/ObservationRow';
 import { RoundReport } from '../reports/RoundReport';
@@ -11,6 +12,7 @@ interface RoundDetailsViewProps {
   round: Round;
   /** Oldest first. */
   observations: Observation[];
+  locations: LocationItem[];
   onBack: () => void;
   onOpenObservation: (id: string) => void;
   /** Set when this is the user's own round in progress. */
@@ -20,6 +22,7 @@ interface RoundDetailsViewProps {
 export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
   round,
   observations,
+  locations,
   onBack,
   onOpenObservation,
   onContinue,
@@ -29,13 +32,13 @@ export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
   const openCount = observations.filter((o) => o.status === 'open').length;
 
   const details: [string, React.ReactNode][] = [
-    ['رقم الجولة', <span dir="ltr" className="tabular-nums">{getRoundCode(round)}</span>],
-    ['المشرف', round.supervisorName],
-    ['التاريخ', formatDate(round.startedAt)],
+    [tr('رقم الجولة'), <span dir="ltr" className="tabular-nums">{getRoundCode(round)}</span>],
+    [tr('المشرف'), round.supervisorName],
+    [tr('التاريخ'), formatDate(round.startedAt)],
     [
-      'الوقت',
+      tr('الوقت'),
       inProgress
-        ? `بدأت ${formatTime(round.startedAt)}`
+        ? `${tr('بدأت')} ${formatTime(round.startedAt)}`
         : `${formatTime(round.startedAt)} – ${formatTime(round.completedAt)} · ${formatDuration(round.startedAt, round.completedAt)}`,
     ],
   ];
@@ -48,13 +51,13 @@ export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
         className="-ms-2 flex h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[15px] text-slate-600 hover:bg-slate-100"
       >
         <ArrowRight className="size-5" />
-        رجوع
+        {tr('رجوع')}
       </button>
 
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">{roundTitle(round.type)}</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{tr(roundTitle(round.type))}</h1>
         {inProgress && (
-          <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sm font-medium text-sky-700">جارية</span>
+          <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sm font-medium text-sky-700">{tr('جارية')}</span>
         )}
       </div>
 
@@ -70,18 +73,18 @@ export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
       <div className="mt-4 flex gap-3">
         {onContinue && (
           <Button full onClick={onContinue}>
-            متابعة الجولة
+            {tr('متابعة الجولة')}
           </Button>
         )}
         <Button variant={onContinue ? 'secondary' : 'primary'} full onClick={() => setReportOpen(true)}>
           <FileText className="size-5" />
-          تقرير PDF
+          {tr('تقرير PDF')}
         </Button>
       </div>
 
       {round.summary && (
         <section className="mt-8">
-          <h2 className="px-1 text-sm font-medium text-slate-500">ملخص الجولة</h2>
+          <h2 className="px-1 text-sm font-medium text-slate-500">{tr('ملخص الجولة')}</h2>
           <p className="mt-2 px-1 leading-relaxed whitespace-pre-line text-slate-800">{round.summary}</p>
         </section>
       )}
@@ -89,7 +92,7 @@ export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
       <section className="mt-8">
         <h2 className="px-1 text-sm font-medium text-slate-500">
           {formatObservationCount(observations.length)}
-          {openCount > 0 && <span className="text-amber-700"> · {openCount} مفتوحة</span>}
+          {openCount > 0 && <span className="text-amber-700"> · {openCount} {tr('مفتوحة')}</span>}
         </h2>
         {observations.length > 0 && (
           <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -106,7 +109,15 @@ export const RoundDetailsView: React.FC<RoundDetailsViewProps> = ({
         )}
       </section>
 
-      {reportOpen && <RoundReport round={round} observations={observations} onClose={() => setReportOpen(false)} />}
+      {reportOpen && (
+        <RoundReport
+          round={round}
+          observations={observations}
+          locations={locations}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
     </div>
   );
 };
+

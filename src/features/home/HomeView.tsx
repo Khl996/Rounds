@@ -1,10 +1,11 @@
+import { t as tr } from '../../language';
 import React, { useState } from 'react';
 import { ChevronLeft, Plus } from 'lucide-react';
 import { AppUser, Round } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { RoundRow } from '../rounds/RoundRow';
 import { RoundCounts } from '../../utils/observations';
-import { formatObservationCount, formatTime, greeting, roundTitle } from '../../utils/formatters';
+import { formatObservationCount, formatTime, roundTitle } from '../../utils/formatters';
 
 interface HomeViewProps {
   user: AppUser;
@@ -24,7 +25,6 @@ interface HomeViewProps {
 const PAGE_SIZE = 5;
 
 export const HomeView: React.FC<HomeViewProps> = ({
-  user,
   loading,
   error,
   activeRound,
@@ -35,18 +35,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onResumeRound,
   onOpenRound,
   onOpenObservations,
-  onAddObservation,
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const history = rounds.filter((r) => r.id !== activeRound?.id);
   const activeCount = activeRound ? countsByRound.get(activeRound.id)?.total ?? 0 : 0;
-  const isManagement = user.role === 'management';
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-28 sm:pb-12">
-      <h1 className="text-xl font-bold text-slate-900">
-        {greeting()}، {user.fullName}
-      </h1>
+      <h1 className="text-xl font-bold text-slate-900">{tr('الجولات الإشرافية')}</h1>
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
@@ -55,33 +51,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="h-14 rounded-2xl bg-slate-200/60" aria-hidden="true" />
         ) : activeRound ? (
           <section className="rounded-3xl bg-sky-600 p-5 text-white">
-            <p className="text-sm text-sky-100">جولتك مستمرة</p>
-            <h2 className="mt-1 text-2xl font-bold">{roundTitle(activeRound.type)}</h2>
+            <p className="text-sm text-sky-100">{tr('جولتك مستمرة')}</p>
+            <h2 className="mt-1 text-2xl font-bold">{tr(roundTitle(activeRound.type))}</h2>
             <p className="mt-1 text-sky-100">
-              بدأت {formatTime(activeRound.startedAt)} · {formatObservationCount(activeCount)}
+              {tr('بدأت')} {formatTime(activeRound.startedAt)} · {formatObservationCount(activeCount)}
             </p>
             <button
               type="button"
               onClick={onResumeRound}
               className="mt-5 h-12 w-full cursor-pointer rounded-xl bg-white text-[15px] font-semibold text-sky-700 transition-colors hover:bg-sky-50"
             >
-              متابعة الجولة
+              {tr('متابعة الجولة')}
             </button>
           </section>
-        ) : isManagement ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="lg" onClick={onStartRound}>
-              <Plus className="size-5" strokeWidth={2.5} />
-              بدء جولة
-            </Button>
-            <Button variant="secondary" size="lg" onClick={onAddObservation || onOpenObservations}>
-              إضافة ملاحظة
-            </Button>
-          </div>
         ) : (
           <Button size="lg" full onClick={onStartRound}>
             <Plus className="size-5" strokeWidth={2.5} />
-            بدء جولة
+            {tr('ابدأ جولة')}
           </Button>
         )}
       </div>
@@ -97,7 +83,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             aria-hidden="true"
           />
           <span className="text-[15px] text-slate-800">
-            {openObservationCount > 0 ? 'ملاحظات مفتوحة' : 'لا توجد ملاحظات مفتوحة'}
+            {openObservationCount > 0 ? tr('ملاحظات مفتوحة') : tr('لا توجد ملاحظات مفتوحة')}
           </span>
         </span>
         <span className="flex items-center gap-2 text-slate-400">
@@ -109,9 +95,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </button>
 
       <section className="mt-8">
-        <h2 className="px-1 text-sm font-medium text-slate-500">آخر الجولات</h2>
+        <h2 className="px-1 text-sm font-medium text-slate-500">{tr('آخر الجولات')}</h2>
         {history.length === 0 ? (
-          !loading && <p className="mt-2 px-1 text-sm text-slate-400">لا توجد جولات سابقة.</p>
+          !loading && <p className="mt-2 px-1 text-sm text-slate-400">{tr('لا توجد جولات سابقة.')}</p>
         ) : (
           <div className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {history.slice(0, visibleCount).map((round) => {
@@ -134,10 +120,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={() => setVisibleCount((n) => n + PAGE_SIZE * 2)}
             className="mt-1 h-12 w-full cursor-pointer text-sm font-medium text-sky-700"
           >
-            عرض المزيد
+            {tr('عرض المزيد')}
           </button>
         )}
       </section>
     </div>
   );
 };
+

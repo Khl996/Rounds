@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { CategoryItem, LocationItem } from '../../types';
@@ -11,12 +12,11 @@ interface AddObservationSheetProps {
   /** Pre-selected location: supervisors often record several issues in the same place. */
   initialLocationId?: string;
   onClose: () => void;
-  onSave: (
-    location: any,
-    category: CategoryItem,
-    description: string,
-    actionTaken?: string
-  ) => Promise<void>;
+  onSave: (location: LocationItem, category: CategoryItem, description: string, actionTaken?: string) => Promise<void>;
+}
+
+function locationLabel(loc: LocationItem): string {
+  return loc.floor ? `${loc.name} — ${loc.floor}` : loc.name;
 }
 
 export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
@@ -26,27 +26,9 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
   onClose,
   onSave,
 }) => {
-  // Buildings are locations where type === 'building' or without parentId and not department
-  const buildings = useMemo(
-    () =>
-      locations.filter(
-        (l) => (l.type === 'building' || (!l.type && !l.parentId)) && l.active !== false
-      ),
-    [locations]
+  const [locationId, setLocationId] = useState(
+    initialLocationId && locations.some((l) => l.id === initialLocationId) ? initialLocationId : ''
   );
-
-  const initialMatch = useMemo(() => {
-    if (!initialLocationId) return { buildingId: '', departmentId: '' };
-    const found = locations.find((l) => l.id === initialLocationId);
-    if (!found) return { buildingId: '', departmentId: '' };
-    if (found.type === 'department' && found.parentId) {
-      return { buildingId: found.parentId, departmentId: found.id };
-    }
-    return { buildingId: found.id, departmentId: '' };
-  }, [initialLocationId, locations]);
-
-  const [selectedBuildingId, setSelectedBuildingId] = useState(initialMatch.buildingId);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState(initialMatch.departmentId);
   const [categoryId, setCategoryId] = useState('');
   const [description, setDescription] = useState('');
   const [showAction, setShowAction] = useState(false);
@@ -54,54 +36,38 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Departments for selected building
-  const availableDepartments = useMemo(() => {
-    if (!selectedBuildingId) return [];
-    return locations.filter(
-      (l) => l.type === 'department' && l.parentId === selectedBuildingId && l.active !== false
-    );
-  }, [locations, selectedBuildingId]);
-
-  const handleBuildingChange = (buildingId: string) => {
-    setSelectedBuildingId(buildingId);
-    setSelectedDepartmentId('');
-  };
+  // Group by building so each option can stay short.
+  const groups = useMemo(() => {
+    const map = new Map<string, LocationItem[]>();
+    for (const loc of locations) {
+      const key = loc.building || '';
+      map.set(key, [...(map.get(key) || []), loc]);
+    }
+    return [...map.entries()];
+  }, [locations]);
 
   const save = async () => {
-    const building = buildings.find((b) => b.id === selectedBuildingId);
+    const location = locations.find((l) => l.id === locationId);
     const category = categories.find((c) => c.id === categoryId);
-
-    if (!building) return setError('اختر المبنى.');
+    if (!location) return setError('اختر الموقع.');
     if (!category) return setError('اختر النوع.');
     if (!description.trim()) return setError('اكتب الملاحظة.');
-
-    const department = availableDepartments.find((d) => d.id === selectedDepartmentId);
-
-    const locationData = {
-      buildingId: building.id,
-      buildingName: building.name,
-      departmentId: department ? department.id : null,
-      departmentName: department ? department.name : null,
-      departmentHeadName: department?.departmentHeadName || null,
-      locationId: department ? department.id : building.id,
-      locationName: department ? `${building.name} › ${department.name}` : building.name,
-    };
 
     setSaving(true);
     setError(null);
     try {
-      await onSave(locationData, category, description.trim(), actionTaken.trim() || undefined);
+      await onSave(location, category, description.trim(), actionTaken.trim() || undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'لم تُحفظ الملاحظة.');
       setSaving(false);
     }
   };
 
-  if (buildings.length === 0 || categories.length === 0) {
+  if (locations.length === 0 || categories.length === 0) {
     return (
       <Sheet title="ملاحظة جديدة" onClose={onClose}>
         <p className="py-4 text-slate-600">
-          لم تُضف {buildings.length === 0 ? 'المباني' : 'الأنواع'} بعد. أضفها أولًا من صفحة الإدارة.
+          لم تُضف {locations.length === 0 ? 'المواقع' : 'الأنواع'} بعد. اطلب من مدير النظام إضافتها من صفحة الإدارة.
         </p>
       </Sheet>
     );
@@ -115,49 +81,44 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
         <div className="space-y-3">
           {error && <ErrorText>{error}</ErrorText>}
           <Button size="lg" full onClick={save} disabled={saving}>
-            {saving ? 'جارٍ الحفظ…' : 'حفظ'}
+            {saving ? 'جارٍ الحفظ…' : tr('حفظ')}
           </Button>
         </div>
       }
     >
-      <div className="space-y-4 pt-1">
-        <Field label="المبنى">
+      <div className="space-y-5 pt-1">
+        <Field label={tr('الموقع')}>
           <select
-            value={selectedBuildingId}
-            onChange={(e) => handleBuildingChange(e.target.value)}
+            value={locationId}
+            onChange={(e) => setLocationId(e.target.value)}
             className={`${inputClass} appearance-auto`}
           >
             <option value="" disabled>
-              اختر المبنى
+              {tr('اختر الموقع')}
             </option>
-            {buildings.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
+            {groups.map(([building, items]) =>
+              building ? (
+                <optgroup key={building} label={building}>
+                  {items.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {locationLabel(loc)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                items.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {locationLabel(loc)}
+                  </option>
+                ))
+              )
+            )}
           </select>
         </Field>
 
-        {selectedBuildingId && availableDepartments.length > 0 && (
-          <Field label="القسم">
-            <select
-              value={selectedDepartmentId}
-              onChange={(e) => setSelectedDepartmentId(e.target.value)}
-              className={`${inputClass} appearance-auto`}
-            >
-              <option value="">عام بالمبنى (بدون قسم محدد)</option>
-              {availableDepartments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} {d.departmentHeadName ? `(رئيس القسم: ${d.departmentHeadName})` : ''}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-slate-700">النوع</span>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="النوع">
+          <span className="mb-1.5 block text-sm font-medium text-slate-700">{tr('النوع')}</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr('النوع')}>
             {categories.map((cat) => {
               const selected = cat.id === categoryId;
               return (
@@ -180,37 +141,39 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
           </div>
         </div>
 
-        <Field label="الملاحظة">
+        <Field label={tr('الملاحظة')}>
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="صف ما شاهدته باختصار"
-            className={`${inputClass} resize-none`}
+            placeholder="مثال: لمبة الممر أمام غرفة 12 لا تعمل"
+            className={`${inputClass} min-h-28 resize-none text-[17px] leading-relaxed`}
           />
         </Field>
 
-        {!showAction ? (
-          <button
-            type="button"
-            onClick={() => setShowAction(true)}
-            className="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
-          >
-            <Plus className="size-4" />
-            إضافة إجراء فوري (اختياري)
-          </button>
-        ) : (
-          <Field label="الإجراء المتخذ (اختياري)">
+        {showAction ? (
+          <Field label={tr('الإجراء')} optional>
             <input
               type="text"
+              autoFocus
               value={actionTaken}
               onChange={(e) => setActionTaken(e.target.value)}
-              placeholder="مثال: تم إبلاغ الفني في الموقع"
+              placeholder="مثال: تم إبلاغ فني الكهرباء"
               className={inputClass}
             />
           </Field>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowAction(true)}
+            className="-ms-1 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-[15px] font-medium text-sky-700"
+          >
+            <Plus className="size-4" />
+            أضف إجراء
+          </button>
         )}
       </div>
     </Sheet>
   );
 };
+

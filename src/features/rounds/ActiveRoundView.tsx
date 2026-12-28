@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React, { useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { CategoryItem, LocationItem, Observation, Round } from '../../types';
@@ -15,7 +16,7 @@ interface ActiveRoundViewProps {
   observations: Observation[];
   locations: LocationItem[];
   categories: CategoryItem[];
-  onAddObservation: (location: any, category: CategoryItem, description: string, actionTaken?: string) => Promise<void>;
+  onAddObservation: (location: LocationItem, category: CategoryItem, description: string, actionTaken?: string) => Promise<void>;
   onFinish: (summary?: string) => Promise<void>;
   onOpenObservation: (id: string) => void;
   onBack: () => void;
@@ -40,11 +41,11 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
     observations[observations.length - 1]?.locationId
   );
 
-  const save = async (location: any, category: CategoryItem, description: string, actionTaken?: string) => {
+  const save = async (location: LocationItem, category: CategoryItem, description: string, actionTaken?: string) => {
     await onAddObservation(location, category, description, actionTaken);
-    setLastLocationId(location.locationId || location.id);
+    setLastLocationId(location.id);
     setAdding(false);
-    showToast('تم الحفظ');
+    showToast(tr('تم الحفظ'));
   };
 
   const newestFirst = [...observations].reverse();
@@ -59,10 +60,10 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
             className="flex h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[15px] text-slate-600 hover:bg-slate-100"
           >
             <ArrowRight className="size-5" />
-            الرئيسية
+            {tr('الرئيسية')}
           </button>
           <Button variant="ghost" size="sm" className="h-11 px-3 text-[15px]" onClick={() => setFinishing(true)}>
-            إنهاء الجولة
+            {tr('إنهاء الجولة')}
           </Button>
         </div>
       </header>
@@ -74,7 +75,7 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
         </p>
 
         {newestFirst.length === 0 ? (
-          <p className="mt-16 text-center text-slate-400">سجّل أي شيء تلاحظه أثناء الجولة.</p>
+          <p className="mt-16 text-center text-slate-400">{tr('سجّل أي شيء تلاحظه أثناء الجولة.')}</p>
         ) : (
           <div className="mt-6 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {newestFirst.map((obs) => (
@@ -94,7 +95,7 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
         <div className="mx-auto max-w-2xl">
           <Button size="lg" full onClick={() => setAdding(true)}>
             <Plus className="size-5" strokeWidth={2.5} />
-            ملاحظة
+            {tr('ملاحظة')}
           </Button>
         </div>
       </div>
@@ -120,3 +121,4 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
     </div>
   );
 };
+

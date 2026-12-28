@@ -1,3 +1,4 @@
+import { t as tr } from '../../language';
 import React, { useMemo, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { CategoryItem, LocationItem, Observation } from '../../types';
@@ -20,7 +21,7 @@ interface ObservationsViewProps {
   error: string | null;
   onOpenObservation: (id: string) => void;
   onAddDirectObservation?: (
-    location: any,
+    location: LocationItem,
     category: CategoryItem,
     description: string,
     actionTaken?: string
@@ -65,21 +66,21 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({
   }, [observations, tab, search]);
 
   const emptyText = search.trim()
-    ? 'لا توجد نتائج.'
+    ? tr('لا توجد نتائج.')
     : tab === 'open'
-      ? 'لا توجد ملاحظات مفتوحة.'
+      ? tr('لا توجد ملاحظات مفتوحة')
       : tab === 'resolved'
-        ? 'لا توجد ملاحظات مغلقة.'
-        : 'لا توجد ملاحظات بعد.';
+        ? tr('لا توجد ملاحظات مغلقة.')
+        : tr('لا توجد ملاحظات بعد.');
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-28 sm:pb-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-slate-900">الملاحظات</h1>
+        <h1 className="text-xl font-bold text-slate-900">{tr('الملاحظات')}</h1>
         {canAdd && (
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus className="size-4" strokeWidth={2.5} />
-            إضافة ملاحظة
+            {tr('إضافة ملاحظة')}
           </Button>
         )}
       </div>
@@ -89,9 +90,9 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'open', label: 'مفتوحة', count: openCount },
-          { value: 'resolved', label: 'مغلقة', count: observations.length - openCount },
-          { value: 'all', label: 'الكل' },
+          { value: 'open', label: tr('مفتوحة'), count: openCount },
+          { value: 'resolved', label: tr('مغلقة'), count: observations.length - openCount },
+          { value: 'all', label: tr('الكل') },
         ]}
       />
 
@@ -101,8 +102,8 @@ export const ObservationsView: React.FC<ObservationsViewProps> = ({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="بحث"
-          aria-label="بحث في الملاحظات"
+          placeholder={tr('بحث')}
+          aria-label={tr('بحث')}
           className="h-11 w-full rounded-xl border border-slate-200 bg-white ps-10 pe-3.5 text-base placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
         />
       </label>

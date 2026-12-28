@@ -76,7 +76,7 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const isOpen = observation.status === 'open';
-  const canResolveOrReopen = appUser?.role === 'admin' || appUser?.role === 'supervisor';
+  const canResolveOrReopen = !!appUser;
 
   const entries: TimelineEntry[] = [
     {
@@ -117,12 +117,6 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
     if (text.trim()) run(() => onComment(text.trim()));
   };
 
-  const displayLocation = observation.buildingName
-    ? observation.departmentName
-      ? `${observation.buildingName} › ${observation.departmentName}`
-      : observation.buildingName
-    : observation.locationName;
-
   return (
     <Sheet
       onClose={onClose}
@@ -131,7 +125,7 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
           <StatusText status={observation.status} />
           <h2 className="mt-1.5 text-lg leading-snug font-semibold text-slate-900">{observation.description}</h2>
           <p className="mt-1 text-sm text-slate-500">
-            {displayLocation} · {observation.categoryName}
+            {observation.locationName} · {observation.categoryName}
           </p>
         </div>
       }
@@ -178,3 +172,4 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
     </Sheet>
   );
 };
+

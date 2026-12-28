@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useRounds } from './hooks/useRounds';
@@ -17,18 +17,26 @@ import { AuthView } from './features/auth/AuthView';
 import { HomeView } from './features/home/HomeView';
 import { ActiveRoundView } from './features/rounds/ActiveRoundView';
 import { RoundDetailsView } from './features/rounds/RoundDetailsView';
+import { Desk } from './field/Desk';
 import { ObservationsView } from './features/observations/ObservationsView';
 import { ObservationSheet } from './features/observations/ObservationSheet';
 import { AdminManagementView } from './features/admin/AdminManagementView';
-import { AppUser } from './types';
+import { AppUser, RoundType } from './types';
 import { groupByRound } from './utils/observations';
 
 /** A screen pushed on top of the tabs. */
 type Screen = { kind: 'activeRound' } | { kind: 'round'; roundId: string } | null;
 
 function AuthenticatedApp({ user }: { user: AppUser }) {
-  const { isAdmin, isManagement, logout } = useAuth();
-  const { rounds, activeRound, loading: roundsLoading, error: roundsError, startRound, finishRound } = useRounds();
+  const { isAdmin, logout } = useAuth();
+  const {
+    rounds,
+    activeRound,
+    loading: roundsLoading,
+    error: roundsError,
+    startRound,
+    finishRound,
+  } = useRounds();
   const {
     observations,
     loading: observationsLoading,
@@ -41,16 +49,16 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
   const master = useMasterData();
   const showToast = useToast();
 
-  const [tab, setTab] = useState<NavTab>('home');
+  const [tab, setTab] = useState<NavTab>('field');
   const [screen, setScreen] = useState<Screen>(null);
+
   const [observationId, setObservationId] = useState<string | null>(null);
 
   useBackClose(screen !== null, () => setScreen(null));
 
   const byRound = useMemo(() => groupByRound(observations), [observations]);
   const openCount = useMemo(() => observations.filter((o) => o.status === 'open').length, [observations]);
-  const canManage = isAdmin || isManagement;
-  const navItems = getNavItems(canManage, openCount);
+  const navItems = getNavItems(isAdmin, openCount);
 
   const screenKey = screen?.kind === 'round' ? screen.roundId : screen?.kind;
   useEffect(() => {
@@ -63,8 +71,8 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
   }, [screen, roundsLoading, activeRound]);
 
   const roundObservations = (roundId: string) => byRound.get(roundId)?.list ?? [];
-  const openedObservation = observationId ? observations.find((o) => o.id === observationId) ?? null : null;
-  const openedRound = screen?.kind === 'round' ? rounds.find((r) => r.id === screen.roundId) ?? null : null;
+  const openedObservation = observationId ? (observations.find((o) => o.id === observationId) ?? null) : null;
+  const openedRound = screen?.kind === 'round' ? (rounds.find((r) => r.id === screen.roundId) ?? null) : null;
 
   const changeTab = (next: NavTab) => {
     setTab(next);
@@ -73,12 +81,23 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
 
   const resumeRound = () => setScreen({ kind: 'activeRound' });
 
-  const handleStart = async () => {
-    try {
-      await startRound();
+  const launching = useRef(false);
+  const [starting, setStarting] = useState('');
+  useEffect(() => {
+    if (starting && activeRound?.id === starting) {
       setScreen({ kind: 'activeRound' });
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'تعذر بدء الجولة');
+      setStarting('');
+    }
+  }, [starting, activeRound]);
+  const handleStart = async (type: RoundType) => {
+    if (launching.current || starting || roundsLoading) return;
+    launching.current = true;
+    try {
+      setStarting(await startRound(type));
+    } catch {
+      showToast('تعذر بدء الجولة');
+    } finally {
+      launching.current = false;
     }
   };
 
@@ -121,7 +140,8 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
     );
   }
 
-  const showResume = !!activeRound && (tab !== 'home' || (!!openedRound && openedRound.id !== activeRound.id));
+  const showResume =
+    !!activeRound && (tab !== 'home' || (!!openedRound && openedRound.id !== activeRound.id));
 
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -139,9 +159,24 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
           <RoundDetailsView
             round={openedRound}
             observations={roundObservations(openedRound.id)}
+            locations={master.locations}
             onBack={() => setScreen(null)}
             onOpenObservation={setObservationId}
             onContinue={openedRound.id === activeRound?.id ? resumeRound : undefined}
+          />
+        ) : tab === 'field' || tab === 'reports' ? (
+          <Desk
+            blocked={roundsLoading || observationsLoading || !!roundsError || !!observationsError}
+            user={user}
+            admin={isAdmin}
+            reports={tab === 'reports'}
+            locations={master.activeLocations}
+            rounds={rounds}
+            observations={observations}
+            openReports={() => changeTab('reports')}
+            openRound={activeRound ? resumeRound : () => handleStart('supervisory')}
+            active={!!activeRound}
+            openObservations={() => changeTab('observations')}
           />
         ) : tab === 'observations' ? (
           <ObservationsView
@@ -155,7 +190,7 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
               await addObservation(null, location, category, description, actionTaken);
             }}
           />
-        ) : tab === 'admin' && canManage ? (
+        ) : tab === 'admin' && isAdmin ? (
           <AdminManagementView master={master} />
         ) : (
           <HomeView
@@ -166,7 +201,7 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
             rounds={rounds}
             countsByRound={byRound}
             openObservationCount={openCount}
-            onStartRound={handleStart}
+            onStartRound={() => handleStart('supervisory')}
             onResumeRound={resumeRound}
             onOpenRound={(roundId) => setScreen({ kind: 'round', roundId })}
             onOpenObservations={() => changeTab('observations')}
@@ -195,7 +230,7 @@ function AppContent() {
     );
   }
 
-  return appUser ? <AuthenticatedApp user={appUser} /> : <AuthView />;
+  return appUser ? <AuthenticatedApp key={appUser.id} user={appUser} /> : <AuthView />;
 }
 
 export default function App() {

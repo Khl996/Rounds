@@ -8,12 +8,7 @@ import {
   createUserWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import {
-  doc,
-  getDoc,
-  setDoc,
-  serverTimestamp,
-} from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, getActiveFirebaseConfig } from '../firebase/config';
 import { AppUser, UserRole } from '../types';
 
@@ -30,7 +25,8 @@ interface AuthContextType {
     emailOrUsername: string,
     pass: string,
     role: UserRole,
-    username?: string
+    jobId?: string,
+    employeeNo?: string,
   ) => Promise<void>;
   error: string | null;
   clearError: () => void;
@@ -44,7 +40,11 @@ const BOOTSTRAP_ADMIN_EMAIL = 'khalid.a.kh990@gmail.com';
 
 function mapAuthError(error: unknown) {
   const code = (error as { code?: string })?.code;
-  if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/user-not-found' ||
+    code === 'auth/wrong-password'
+  ) {
     return 'البريد أو كلمة المرور غير صحيحة.';
   }
   if (code === 'auth/invalid-email') {
@@ -84,8 +84,7 @@ async function loadProfile(firebaseUid: string, firebaseEmail: string | null): P
   const data = userDoc.data();
   const emailVal = data.email || firebaseEmail || '';
   const usernameVal =
-    data.username ||
-    (emailVal.endsWith('@rounds.app') ? emailVal.replace('@rounds.app', '') : undefined);
+    data.username || (emailVal.endsWith('@rounds.app') ? emailVal.replace('@rounds.app', '') : undefined);
 
   let mappedRole: UserRole = 'supervisor';
   if (data.role === 'admin') mappedRole = 'admin';
@@ -96,6 +95,8 @@ async function loadProfile(firebaseUid: string, firebaseEmail: string | null): P
     fullName: data.fullName || 'المستخدم',
     email: emailVal,
     username: usernameVal,
+    jobId: data.jobId,
+    employeeNo: data.employeeNo,
     role: mappedRole,
     active: data.active === true,
     createdAt: data.createdAt,
@@ -170,25 +171,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     emailOrUsername: string,
     pass: string,
     role: UserRole,
-    customUsername?: string
+    jobId = '',
+    employeeNo = '',
   ) => {
-    if (!appUser || (appUser.role !== 'admin' && appUser.role !== 'management')) {
-      throw new Error('هذه العملية للمصرح لهم فقط.');
+    if (!appUser || appUser.role === 'supervisor') {
+      throw new Error('هذه العملية لمدير النظام فقط.');
     }
 
     const trimmedInput = emailOrUsername.trim().toLowerCase();
-    const normalizedEmail = trimmedInput.includes('@')
-      ? trimmedInput
-      : `${trimmedInput}@rounds.app`;
+    const normalizedEmail = trimmedInput.includes('@') ? trimmedInput : `${trimmedInput}@rounds.app`;
 
-    const username =
-      customUsername?.trim().toLowerCase() ||
-      (!trimmedInput.includes('@') ? trimmedInput : undefined);
+    const username = !trimmedInput.includes('@') ? trimmedInput : undefined;
 
-    const secondaryApp = initializeApp(
-      getActiveFirebaseConfig(),
-      `user-provisioning-${Date.now()}`
-    );
+    const secondaryApp = initializeApp(getActiveFirebaseConfig(), `user-provisioning-${Date.now()}`);
     const secondaryAuth = getAuth(secondaryApp);
     let createdUser: Awaited<ReturnType<typeof createUserWithEmailAndPassword>>['user'] | null = null;
 
@@ -200,6 +195,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: createdUser.uid,
         fullName: fullName.trim(),
         email: normalizedEmail,
+        jobId,
+        employeeNo,
         role,
         active: true,
         createdAt: serverTimestamp(),
@@ -211,7 +208,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       await setDoc(doc(db, 'users', createdUser.uid), profilePayload);
 
-      await signOut(secondaryAuth);
+      createdUser = null;
+      await signOut(secondaryAuth).catch(() => undefined);
     } catch (userError: any) {
       if (createdUser) {
         await deleteUser(createdUser).catch(() => undefined);
@@ -238,7 +236,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAppUser(null);
   };
 
-  const isAdmin = appUser?.role === 'admin';
+  const isAdmin = !!appUser && appUser.role !== 'supervisor';
   const isManagement = appUser?.role === 'management';
   const isSupervisor = appUser?.role === 'supervisor';
 

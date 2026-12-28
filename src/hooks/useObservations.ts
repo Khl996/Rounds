@@ -1,3 +1,4 @@
+import { code } from '../field/model';
 import { useState, useEffect } from 'react';
 import {
   collection,
@@ -36,40 +37,40 @@ export function useObservations() {
     setLoading(true);
     setError(null);
 
-    const q = query(collection(db, 'observations'), orderBy('createdAt', 'desc'));
+    const q =
+      appUser.role === 'supervisor'
+        ? query(collection(db, 'observations'), where('createdBy', '==', appUser.id))
+        : query(collection(db, 'observations'), orderBy('createdAt', 'desc'));
 
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
         setObservations(
-          snapshot.docs.map((docSnap) => {
-            const data = docSnap.data({ serverTimestamps: 'estimate' });
-            return {
-              id: docSnap.id,
-              orderNumber: data.orderNumber,
-              roundId: data.roundId,
-              source: data.source,
-              buildingId: data.buildingId,
-              buildingName: data.buildingName,
-              departmentId: data.departmentId,
-              departmentName: data.departmentName,
-              departmentHeadName: data.departmentHeadName,
-              locationId: data.locationId,
-              locationName: data.locationName || '',
-              categoryId: data.categoryId,
-              categoryName: data.categoryName || '',
-              description: data.description || '',
-              actionTaken: data.actionTaken || '',
-              status: data.status || 'open',
-              createdBy: data.createdBy,
-              createdByName: data.createdByName || '',
-              createdAt: data.createdAt,
-              resolvedBy: data.resolvedBy,
-              resolvedByName: data.resolvedByName,
-              resolvedAt: data.resolvedAt,
-              updatedAt: data.updatedAt,
-            };
-          })
+          snapshot.docs
+            .slice()
+            .sort((a, b) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0))
+            .map((docSnap) => {
+              const data = docSnap.data({ serverTimestamps: 'estimate' });
+              return {
+                id: docSnap.id,
+                orderNumber: data.orderNumber,
+                roundId: data.roundId,
+                locationId: data.locationId,
+                locationName: data.locationName || '',
+                categoryId: data.categoryId,
+                categoryName: data.categoryName || '',
+                description: data.description || '',
+                actionTaken: data.actionTaken || '',
+                status: data.status || 'open',
+                createdBy: data.createdBy,
+                createdByName: data.createdByName || '',
+                createdAt: data.createdAt,
+                resolvedBy: data.resolvedBy,
+                resolvedByName: data.resolvedByName,
+                resolvedAt: data.resolvedAt,
+                updatedAt: data.updatedAt,
+              };
+            }),
         );
         setLoading(false);
       },
@@ -78,7 +79,7 @@ export function useObservations() {
         setError('تعذر تحميل الملاحظات.');
         setObservations([]);
         setLoading(false);
-      }
+      },
     );
 
     return () => unsubscribe();
@@ -86,41 +87,27 @@ export function useObservations() {
 
   const addObservation = async (
     targetRoundId: string | null | undefined,
-    location: any,
+    location: LocationItem,
     category: CategoryItem,
     description: string,
-    actionTaken?: string
+    actionTaken?: string,
   ): Promise<string> => {
     if (!appUser) throw new Error('سجّل الدخول أولًا.');
     if (!description.trim()) throw new Error('اكتب الملاحظة.');
 
     const isDirect = !targetRoundId;
     const batch = writeBatch(db);
-    const newObsRef = doc(collection(db, 'observations'));
+    const newObsRef = doc(db, 'observations', code('OBS'));
 
     const nextOrder = !isDirect
       ? observations.filter((o) => o.roundId === targetRoundId).length + 1
       : undefined;
 
-    const bId = location.buildingId || (location.type === 'building' ? location.id : location.parentId || null);
-    const bName = location.buildingName || (location.type === 'building' ? location.name : location.building || location.name);
-    const dId = location.departmentId || (location.type === 'department' ? location.id : null);
-    const dName = location.departmentName || (location.type === 'department' ? location.name : null);
-    const dHead = location.departmentHeadName || null;
-
-    const locId = location.locationId || location.id;
-    const locName = location.locationName || (dName ? `${bName} › ${dName}` : bName);
-
     const payload: Record<string, unknown> = {
       roundId: targetRoundId || null,
       source: isDirect ? 'management' : 'round',
-      locationId: locId,
-      locationName: locName,
-      buildingId: bId || null,
-      buildingName: bName || null,
-      departmentId: dId || null,
-      departmentName: dName || null,
-      departmentHeadName: dHead || null,
+      locationId: location.id,
+      locationName: location.name,
       categoryId: category.id,
       categoryName: category.name,
       description: description.trim(),
@@ -157,6 +144,7 @@ export function useObservations() {
       // the observation itself is already saved.
       void addDoc(collection(db, 'observationUpdates'), {
         observationId: newObsRef.id,
+        observationOwner: appUser.id,
         type: 'comment',
         text: `إجراء: ${actionTaken.trim()}`,
         createdBy: appUser.id,
@@ -173,7 +161,7 @@ export function useObservations() {
   const resolveObservation = async (
     obs: Observation,
     note?: string,
-    activeRoundId?: string | null
+    activeRoundId?: string | null,
   ): Promise<void> => {
     if (!appUser) throw new Error('سجّل الدخول أولًا.');
     if (obs.status === 'resolved') return;
@@ -195,10 +183,11 @@ export function useObservations() {
 
     const updateText = activeRoundId
       ? 'تمت معالجة الملاحظة أثناء الجولة'
-      : (note?.trim() || DEFAULT_RESOLVE_TEXT);
+      : note?.trim() || DEFAULT_RESOLVE_TEXT;
 
     batch.set(doc(collection(db, 'observationUpdates')), {
       observationId: obs.id,
+      observationOwner: obs.createdBy,
       type: 'resolved',
       text: updateText,
       createdBy: appUser.id,
@@ -237,6 +226,7 @@ export function useObservations() {
 
     batch.set(doc(collection(db, 'observationUpdates')), {
       observationId: obs.id,
+      observationOwner: obs.createdBy,
       type: 'reopened',
       text: reason?.trim() || DEFAULT_REOPEN_TEXT,
       createdBy: appUser.id,
@@ -264,8 +254,10 @@ export function useObservations() {
     if (!text.trim()) return;
 
     const batch = writeBatch(db);
+    const targetObs = observations.find((o) => o.id === obsId);
     batch.set(doc(collection(db, 'observationUpdates')), {
       observationId: obsId,
+      observationOwner: targetObs?.createdBy || appUser.id,
       type: 'comment',
       text: text.trim(),
       createdBy: appUser.id,
@@ -315,7 +307,7 @@ export function useObservationUpdates(observationId?: string) {
     const q = query(
       collection(db, 'observationUpdates'),
       where('observationId', '==', observationId),
-      orderBy('createdAt', 'asc')
+      orderBy('createdAt', 'asc'),
     );
 
     const unsubscribe = onSnapshot(
@@ -325,7 +317,7 @@ export function useObservationUpdates(observationId?: string) {
           snapshot.docs.map((docSnap) => ({
             id: docSnap.id,
             ...(docSnap.data({ serverTimestamps: 'estimate' }) as Omit<ObservationUpdate, 'id'>),
-          }))
+          })),
         );
         setLoading(false);
       },
@@ -334,7 +326,7 @@ export function useObservationUpdates(observationId?: string) {
         setError('تعذر تحميل السجل.');
         setUpdates([]);
         setLoading(false);
-      }
+      },
     );
 
     return () => unsubscribe();

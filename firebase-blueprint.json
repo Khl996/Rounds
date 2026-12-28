@@ -86,6 +86,106 @@
         "createdByName": { "type": "string" },
         "createdAt": { "type": "timestamp" }
       }
+    },
+    "JobTitle": {
+      "collection": "jobTitles",
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "actions": { "type": "array" },
+        "active": { "type": "boolean" },
+        "created": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      }
+    },
+    "FormTemplate": {
+      "collection": "formTemplates",
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "job": { "type": "string" },
+        "version": { "type": "number" },
+        "fields": { "type": "array" },
+        "active": { "type": "boolean" },
+        "created": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      }
+    },
+    "Task": {
+      "collection": "tasks",
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "target": { "type": "string" },
+        "start": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["مرة واحدة", "يوميًا", "أسبوعيًا", "شهريًا"] },
+        "location": { "type": "string" },
+        "template": { "type": "object" },
+        "active": { "type": "boolean" },
+        "created": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      }
+    },
+    "Completion": {
+      "collection": "completions",
+      "fields": {
+        "owner": { "type": "string" },
+        "entry": { "type": "string" }
+      }
+    },
+    "WorkLog": {
+      "collection": "workLogs",
+      "fields": {
+        "id": { "type": "string" },
+        "owner": { "type": "string" },
+        "author": { "type": "string" },
+        "number": { "type": "string" },
+        "job": { "type": "string" },
+        "task": { "type": "string" },
+        "day": { "type": "string" },
+        "kind": { "type": "string" },
+        "location": { "type": "string" },
+        "detail": { "type": "string" },
+        "status": { "type": "string", "enum": ["مكتمل", "يحتاج متابعة", "قيد التنفيذ"] },
+        "occurrence": { "type": "string" },
+        "photos": { "type": "array" },
+        "created": { "type": "timestamp" }
+      }
+    },
+    "Report": {
+      "collection": "reports",
+      "fields": {
+        "id": { "type": "string" },
+        "owner": { "type": "string" },
+        "author": { "type": "string" },
+        "number": { "type": "string" },
+        "job": { "type": "string" },
+        "start": { "type": "string" },
+        "end": { "type": "string" },
+        "lines": { "type": "array" },
+        "note": { "type": "string" },
+        "ack": { "type": "boolean" },
+        "previous": { "type": "string" },
+        "created": { "type": "timestamp" }
+      }
+    },
+    "Review": {
+      "collection": "reviews",
+      "fields": {
+        "id": { "type": "string" },
+        "owner": { "type": "string" },
+        "author": { "type": "string" },
+        "reviewer": { "type": "string" },
+        "result": { "type": "string", "enum": ["معتمد", "معاد للتعديل"] },
+        "note": { "type": "string" },
+        "created": { "type": "timestamp" }
+      }
+    },
+    "RoundCode": {
+      "collection": "roundCodes",
+      "fields": {
+        "round": { "type": "string" }
+      }
     }
   }
 }
