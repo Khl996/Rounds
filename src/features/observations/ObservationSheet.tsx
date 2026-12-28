@@ -76,7 +76,7 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const isOpen = observation.status === 'open';
-  const canResolveOrReopen = appUser?.role === 'admin' || appUser?.role === 'supervisor';
+  const canResolveOrReopen = !!appUser;
 
   const entries: TimelineEntry[] = [
     {
@@ -172,3 +172,4 @@ export const ObservationSheet: React.FC<ObservationSheetProps> = ({
     </Sheet>
   );
 };
+

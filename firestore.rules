@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isActive() && userDoc().data.role == 'admin';
+      return isActive() && userDoc().data.role in ['admin','management'];
     }
 
     // RND-YYYYMMDD-XXXX, see src/utils/roundCode.ts.
@@ -24,17 +24,80 @@ service cloud.firestore {
       return value is string && value.matches('^RND-[0-9]{8}-[2-9A-HJKMNP-Z]{4}$');
     }
 
+    function mine() {
+      return isActive() && (resource.data.owner == request.auth.uid || isAdmin());
+    }
+    function attributed() {
+      let d = request.resource.data;
+      return isActive() && d.created == request.time && d.owner == request.auth.uid
+        && d.author == userDoc().data.fullName
+        && d.number == userDoc().data.get('employeeNo','');
+    }
+    match /roundCodes/{code} {
+      allow get: if isActive();
+      allow create: if isActive() && isRoundCode(code)
+        && getAfter(/databases/$(database)/documents/rounds/$(request.resource.data.round)).data.roundCode == code
+        && getAfter(/databases/$(database)/documents/rounds/$(request.resource.data.round)).data.supervisorId == request.auth.uid;
+    }
+    match /{group}/{key} {
+      allow read: if group in ['jobTitles','formTemplates'] && isActive();
+      allow create, update: if group in ['jobTitles','formTemplates','tasks'] && isAdmin();
+    }
+    match /tasks/{task} {
+      allow read: if isAdmin() || (isActive() && resource.data.target in [request.auth.uid,'job:'+userDoc().data.get('jobId','')]);
+    }
+    match /completions/{key} {
+      allow read: if mine();
+      allow create: if isActive() && request.resource.data.owner == request.auth.uid
+        && getAfter(/databases/$(database)/documents/workLogs/$(request.resource.data.entry)).data.occurrence == key
+        && getAfter(/databases/$(database)/documents/workLogs/$(request.resource.data.entry)).data.owner == request.auth.uid;
+    }
+    match /workLogs/{key} {
+      allow read: if mine();
+      allow create: if attributed() && key.matches('WRK-[0-9]{8}-[A-F0-9]{8}')
+        && request.resource.data.detail is string && request.resource.data.detail.size() > 0
+        && request.resource.data.status in ['مكتمل','يحتاج متابعة','قيد التنفيذ']
+        && (request.resource.data.occurrence == '' ||
+         (request.resource.data.occurrence == request.auth.uid+'_'+request.resource.data.task+'_'+request.resource.data.day
+          && get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.target in [request.auth.uid,'job:'+userDoc().data.get('jobId','')]
+          && get(/databases/$(database)/documents/tasks/$(request.resource.data.task)).data.active
+          && getAfter(/databases/$(database)/documents/completions/$(request.resource.data.occurrence)).data.entry == key));
+    }
+    match /reports/{key} {
+      allow read: if mine();
+      allow create: if attributed() && key.matches('RPT-[0-9]{8}-[A-F0-9]{8}')
+        && request.resource.data.lines is list && request.resource.data.lines.size()>0
+        && request.resource.data.ack == true
+        && (request.resource.data.previous == '' ||
+          (get(/databases/$(database)/documents/reviews/$(request.resource.data.previous)).data.result == 'معاد للتعديل'
+           && get(/databases/$(database)/documents/reviews/$(request.resource.data.previous)).data.owner == request.auth.uid));
+    }
+    match /reviews/{key} {
+      allow read: if mine();
+      allow create: if isAdmin() && request.resource.data.created == request.time
+        && request.resource.data.author == userDoc().data.fullName
+        && request.resource.data.reviewer == request.auth.uid
+        && request.resource.data.owner != request.auth.uid
+        && request.resource.data.owner == get(/databases/$(database)/documents/reports/$(key)).data.owner
+        && (request.resource.data.result == 'معتمد' ||
+        (request.resource.data.result == 'معاد للتعديل' && request.resource.data.note.size() > 0));
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
 
       allow create: if signedIn()
         && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && !request.resource.data.keys().hasAny(['password'])
         && request.auth.token.email == 'khalid.a.kh990@gmail.com'
         && request.resource.data.role == 'admin'
         && request.resource.data.active == true
         && request.resource.data.email == request.auth.token.email;
 
       allow create, update: if isAdmin()
+        && (userId != request.auth.uid || (request.resource.data.active && request.resource.data.role == resource.data.role))
+        && (resource == null || resource.data.role != 'admin' || (request.resource.data.role == 'admin' && request.resource.data.active))
         && !request.resource.data.keys().hasAny(['password']);
 
       allow delete: if false;
@@ -53,7 +116,7 @@ service cloud.firestore {
     }
 
     match /rounds/{roundId} {
-      allow read: if isActive();
+      allow read: if isAdmin() || (isActive() && resource.data.supervisorId == request.auth.uid);
 
       allow create: if isActive()
         && request.resource.data.supervisorId == request.auth.uid
@@ -70,15 +133,14 @@ service cloud.firestore {
         && (
           resource.data.supervisorId == request.auth.uid
           || isAdmin()
-          || request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['observationCount', 'openCount', 'resolvedCount'])
+
         );
 
       allow delete: if false;
     }
 
     match /observations/{obsId} {
-      allow read: if isActive();
+      allow read: if isAdmin() || (isActive() && resource.data.createdBy == request.auth.uid);
 
       allow create: if isActive()
         && request.resource.data.createdBy == request.auth.uid
@@ -102,7 +164,7 @@ service cloud.firestore {
         );
 
       allow update: if isActive()
-        && userDoc().data.role in ['admin', 'supervisor']
+        && (isAdmin() || resource.data.createdBy == request.auth.uid)
         && request.resource.data.get('roundId', null) == resource.data.get('roundId', null)
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
@@ -116,18 +178,18 @@ service cloud.firestore {
     }
 
     match /observationUpdates/{updateId} {
-      allow read: if isActive();
-
+      allow read: if isAdmin() || (isActive() && get(/databases/$(database)/documents/observations/$(resource.data.observationId)).data.createdBy == request.auth.uid);
       allow create: if isActive()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.type in ['comment', 'resolved', 'reopened']
         && (
           request.resource.data.type == 'comment'
-          || userDoc().data.role in ['admin', 'supervisor']
+          || isAdmin() || userDoc().data.role == 'supervisor'
         )
-        && exists(/databases/$(database)/documents/observations/$(request.resource.data.observationId));
+        && (isAdmin() || get(/databases/$(database)/documents/observations/$(request.resource.data.observationId)).data.createdBy == request.auth.uid);
 
       allow update, delete: if false;
     }
   }
 }
+

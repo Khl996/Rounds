@@ -34,13 +34,13 @@ export const AuthView: React.FC = () => {
   const message = localError || error;
 
   return (
-    <div className="flex min-h-dvh flex-col justify-center bg-slate-50 px-4 py-10">
+    <div className="flex min-h-dvh flex-col justify-center bg-linear-to-b from-sky-100 to-slate-50 px-4 py-10">
       <div className="mx-auto w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <span className="grid size-14 place-items-center rounded-2xl bg-sky-600 text-white">
             <ClipboardCheck className="size-7" />
           </span>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">الجولات الإشرافية</h1>
+          <h1 className="mt-4 text-2xl font-bold text-slate-900">ميدان</h1><p className="mt-1 text-slate-600">إدارة التشغيل والصيانة</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -53,7 +53,7 @@ export const AuthView: React.FC = () => {
               dir="ltr"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="مثال: supply أو البريد"
+              placeholder="اسم المستخدم"
               className={`${inputClass} text-left`}
             />
           </Field>
@@ -79,3 +79,4 @@ export const AuthView: React.FC = () => {
     </div>
   );
 };
+

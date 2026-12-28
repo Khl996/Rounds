@@ -31,7 +31,7 @@ export function useUsers() {
     return () => unsubscribe();
   }, []);
 
-  const updateUser = async (id: string, data: { fullName?: string; role?: UserRole; active?: boolean }) => {
+  const updateUser = async (id: string, data: { employeeNo?:string; jobId?:string; fullName?: string; role?: UserRole; active?: boolean }) => {
     try {
       await updateDoc(doc(db, 'users', id), data);
     } catch (writeError) {
@@ -42,3 +42,4 @@ export function useUsers() {
 
   return { users, loading, error, updateUser };
 }
+

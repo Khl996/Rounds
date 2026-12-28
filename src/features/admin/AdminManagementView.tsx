@@ -11,6 +11,8 @@ import { ErrorText, Field, inputClass } from '../../components/ui/Field';
 import { useToast } from '../../components/ui/Toast';
 import { formatCount } from '../../utils/formatters';
 
+import { jobsWithDefaults, useRows } from '../../field/data';
+import type { Job } from '../../field/model';
 type AdminTab = 'users' | 'locations' | 'categories';
 
 type Editing =
@@ -19,9 +21,8 @@ type Editing =
   | { kind: 'category'; item?: CategoryItem };
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: 'supervisor', label: 'مشرف' },
-  { value: 'management', label: 'إدارة' },
-  { value: 'admin', label: 'مدير' },
+  { value: 'supervisor', label: 'تنفيذي' },
+  { value: 'management', label: 'إداري' },
 ];
 
 export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }) => {
@@ -45,12 +46,32 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
 
   const countLabel =
     tab === 'users'
-      ? formatCount(users.length, { zero: 'لا يوجد مستخدمون', one: 'مستخدم واحد', two: 'مستخدمان', few: 'مستخدمين', many: 'مستخدمًا' })
+      ? formatCount(users.length, {
+          zero: 'لا يوجد مستخدمون',
+          one: 'مستخدم واحد',
+          two: 'مستخدمان',
+          few: 'مستخدمين',
+          many: 'مستخدمًا',
+        })
       : tab === 'locations'
-        ? formatCount(master.locations.length, { zero: 'لا توجد مواقع', one: 'موقع واحد', two: 'موقعان', few: 'مواقع', many: 'موقعًا' })
-        : formatCount(master.categories.length, { zero: 'لا توجد تصنيفات', one: 'تصنيف واحد', two: 'تصنيفان', few: 'تصنيفات', many: 'تصنيفًا' });
+        ? formatCount(master.locations.length, {
+            zero: 'لا توجد مواقع',
+            one: 'موقع واحد',
+            two: 'موقعان',
+            few: 'مواقع',
+            many: 'موقعًا',
+          })
+        : formatCount(master.categories.length, {
+            zero: 'لا توجد تصنيفات',
+            one: 'تصنيف واحد',
+            two: 'تصنيفان',
+            few: 'تصنيفات',
+            many: 'تصنيفًا',
+          });
 
-  const emptyMaster = (tab === 'locations' && master.locations.length === 0) || (tab === 'categories' && master.categories.length === 0);
+  const emptyMaster =
+    (tab === 'locations' && master.locations.length === 0) ||
+    (tab === 'categories' && master.categories.length === 0);
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-28 sm:pb-12">
@@ -73,7 +94,13 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
           variant="secondary"
           size="sm"
           onClick={() =>
-            setEditing(tab === 'users' ? { kind: 'user' } : tab === 'locations' ? { kind: 'location' } : { kind: 'category' })
+            setEditing(
+              tab === 'users'
+                ? { kind: 'user' }
+                : tab === 'locations'
+                  ? { kind: 'location' }
+                  : { kind: 'category' },
+            )
           }
         >
           <Plus className="size-4" />
@@ -81,11 +108,15 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
         </Button>
       </div>
 
-      {(usersError || master.error) && <p className="mt-3 text-sm text-red-600">{tab === 'users' ? usersError : master.error}</p>}
+      {(usersError || master.error) && (
+        <p className="mt-3 text-sm text-red-600">{tab === 'users' ? usersError : master.error}</p>
+      )}
 
       {tab === 'users' && usersLoading ? null : emptyMaster && !master.loading ? (
         <div className="mt-3 rounded-2xl border border-dashed border-slate-300 px-4 py-8 text-center">
-          <p className="text-slate-500">أضف {tab === 'locations' ? 'المواقع' : 'التصنيفات'} يدويًا، أو ابدأ بالقائمة الأساسية.</p>
+          <p className="text-slate-500">
+            أضف {tab === 'locations' ? 'المواقع' : 'التصنيفات'} يدويًا، أو ابدأ بالقائمة الأساسية.
+          </p>
           <Button variant="secondary" size="sm" className="mt-4" disabled={seeding} onClick={seed}>
             إضافة القائمة الأساسية
           </Button>
@@ -94,13 +125,10 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
         <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {tab === 'users' &&
             users.map((user) => {
-              const roleLabel =
-                user.role === 'admin' ? 'مدير' : user.role === 'management' ? 'إدارة' : 'مشرف';
+              const roleLabel = user.role === 'supervisor' ? 'تنفيذي' : 'إداري';
               const displayIdentifier =
                 user.username ||
-                (user.email.endsWith('@rounds.app')
-                  ? user.email.replace('@rounds.app', '')
-                  : user.email);
+                (user.email.endsWith('@rounds.app') ? user.email.replace('@rounds.app', '') : user.email);
               return (
                 <AdminRow
                   key={user.id}
@@ -167,7 +195,9 @@ const AdminRow: React.FC<{
     className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-start transition-colors hover:bg-slate-50 active:bg-slate-100"
   >
     <span className="min-w-0">
-      <span className={`block truncate text-[15px] ${inactive ? 'text-slate-400' : 'text-slate-900'}`}>{title}</span>
+      <span className={`block truncate text-[15px] ${inactive ? 'text-slate-400' : 'text-slate-900'}`}>
+        {title}
+      </span>
       {subtitle && <span className="mt-0.5 block truncate text-[13px] text-slate-500">{subtitle}</span>}
     </span>
     <span className="flex shrink-0 items-center gap-2 text-slate-400">
@@ -244,17 +274,27 @@ const UserSheet: React.FC<{
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>(user?.role ?? 'supervisor');
+  const [role, setRole] = useState<UserRole>(
+    user?.role === 'admin' ? 'management' : (user?.role ?? 'supervisor'),
+  );
+  const jobs = jobsWithDefaults(useRows<Job>('jobTitles').rows);
+  const [jobId, setJob] = useState(user?.jobId || '');
+  const [employeeNo, setNumber] = useState(user?.employeeNo || '');
 
   const save = async () => {
     if (!fullName.trim()) throw new Error('اكتب الاسم.');
     if (user) {
-      await updateUser(user.id, { fullName: fullName.trim(), ...(isSelf ? {} : { role }) });
+      await updateUser(user.id, {
+        fullName: fullName.trim(),
+        jobId,
+        employeeNo: employeeNo.trim(),
+        ...(isSelf || (user.role === 'admin' && role === 'management') ? {} : { role }),
+      });
       showToast('تم الحفظ');
     } else {
       if (!identifier.trim()) throw new Error('اكتب اسم المستخدم.');
       if (password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل.');
-      await createUserInSystem(fullName.trim(), identifier.trim(), password, role);
+      await createUserInSystem(fullName.trim(), identifier.trim(), password, role, jobId, employeeNo.trim());
       showToast('أُضيف المستخدم');
     }
     onClose();
@@ -274,15 +314,38 @@ const UserSheet: React.FC<{
 
   const displayIdentifier = user
     ? user.username ||
-      (user.email.endsWith('@rounds.app')
-        ? user.email.replace('@rounds.app', '')
-        : user.email)
+      (user.email.endsWith('@rounds.app') ? user.email.replace('@rounds.app', '') : user.email)
     : '';
 
   return (
-    <EditSheet title={user ? 'تعديل المستخدم' : 'مستخدم جديد'} onClose={onClose} onSave={save} toggle={toggle}>
+    <EditSheet
+      title={user ? 'تعديل المستخدم' : 'مستخدم جديد'}
+      onClose={onClose}
+      onSave={save}
+      toggle={toggle}
+    >
       <Field label="الاسم">
-        <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
+        <input
+          required
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="الرقم الوظيفي">
+        <input className={inputClass} value={employeeNo} onChange={(e) => setNumber(e.target.value)} />
+      </Field>
+      <Field label="المسمى الوظيفي">
+        <select className={inputClass} value={jobId} onChange={(e) => setJob(e.target.value)}>
+          <option value="">بدون تخصيص</option>
+          {jobs
+            .filter((j) => j.active || j.id === jobId)
+            .map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+        </select>
       </Field>
       {user ? (
         <div>
@@ -337,11 +400,10 @@ const LocationSheet: React.FC<{ location?: LocationItem; master: MasterData; onC
   const showToast = useToast();
   const [name, setName] = useState(location?.name ?? '');
   const [building, setBuilding] = useState(location?.building ?? '');
-  const [floor, setFloor] = useState(location?.floor ?? '');
 
   const save = async () => {
     if (!name.trim()) throw new Error('اكتب اسم الموقع.');
-    const data = { name: name.trim(), building: building.trim(), floor: floor.trim() };
+    const data = { name: name.trim(), building: building.trim() };
     if (location) {
       await master.updateLocation(location.id, data);
     } else {
@@ -362,15 +424,27 @@ const LocationSheet: React.FC<{ location?: LocationItem; master: MasterData; onC
     : undefined;
 
   return (
-    <EditSheet title={location ? 'تعديل الموقع' : 'موقع جديد'} onClose={onClose} onSave={save} toggle={toggle}>
+    <EditSheet
+      title={location ? 'تعديل الموقع' : 'موقع جديد'}
+      onClose={onClose}
+      onSave={save}
+      toggle={toggle}
+    >
       <Field label="اسم الموقع">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="قسم الطوارئ" className={inputClass} />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="قسم الطوارئ"
+          className={inputClass}
+        />
       </Field>
       <Field label="المبنى" optional>
-        <input value={building} onChange={(e) => setBuilding(e.target.value)} placeholder="المبنى الرئيسي" className={inputClass} />
-      </Field>
-      <Field label="الدور" optional>
-        <input value={floor} onChange={(e) => setFloor(e.target.value)} placeholder="الدور الأرضي" className={inputClass} />
+        <input
+          value={building}
+          onChange={(e) => setBuilding(e.target.value)}
+          placeholder="المبنى الرئيسي"
+          className={inputClass}
+        />
       </Field>
     </EditSheet>
   );
@@ -406,9 +480,19 @@ const CategorySheet: React.FC<{ category?: CategoryItem; master: MasterData; onC
     : undefined;
 
   return (
-    <EditSheet title={category ? 'تعديل التصنيف' : 'تصنيف جديد'} onClose={onClose} onSave={save} toggle={toggle}>
+    <EditSheet
+      title={category ? 'تعديل التصنيف' : 'تصنيف جديد'}
+      onClose={onClose}
+      onSave={save}
+      toggle={toggle}
+    >
       <Field label="اسم التصنيف">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="كهرباء" className={inputClass} />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="كهرباء"
+          className={inputClass}
+        />
       </Field>
     </EditSheet>
   );
