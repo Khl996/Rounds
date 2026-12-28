@@ -62,11 +62,12 @@ export function useRounds() {
   const activeRound =
     (appUser && rounds.find((r) => r.status === 'in_progress' && r.supervisorId === appUser.id)) || null;
 
-  const startRound = async (type: RoundType): Promise<string> => {
+  const startRound = async (type?: RoundType): Promise<string> => {
     if (!appUser) throw new Error('سجّل الدخول أولًا.');
     if (activeRound) return activeRound.id;
 
     const now = new Date();
+    const roundType = type || 'maintenance';
 
     try {
       // The code is derived from the new document ID; re-roll the ID in the unlikely case the code is taken.
@@ -80,7 +81,7 @@ export function useRounds() {
 
         await setDoc(ref, {
           roundCode,
-          type,
+          type: roundType,
           supervisorId: appUser.id,
           supervisorName: appUser.fullName,
           status: 'in_progress',

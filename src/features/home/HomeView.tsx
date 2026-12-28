@@ -53,11 +53,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <div className="mt-5">
         {loading ? (
           <div className="h-14 rounded-2xl bg-slate-200/60" aria-hidden="true" />
-        ) : isManagement ? (
-          <Button size="lg" full onClick={onAddObservation || onOpenObservations}>
-            <Plus className="size-5" strokeWidth={2.5} />
-            إضافة ملاحظة
-          </Button>
         ) : activeRound ? (
           <section className="rounded-3xl bg-sky-600 p-5 text-white">
             <p className="text-sm text-sky-100">جولتك مستمرة</p>
@@ -73,10 +68,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
               متابعة الجولة
             </button>
           </section>
+        ) : isManagement ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" onClick={onStartRound}>
+              <Plus className="size-5" strokeWidth={2.5} />
+              بدء جولة
+            </Button>
+            <Button variant="secondary" size="lg" onClick={onAddObservation || onOpenObservations}>
+              إضافة ملاحظة
+            </Button>
+          </div>
         ) : (
           <Button size="lg" full onClick={onStartRound}>
             <Plus className="size-5" strokeWidth={2.5} />
-            ابدأ جولة
+            بدء جولة
           </Button>
         )}
       </div>

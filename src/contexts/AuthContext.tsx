@@ -172,8 +172,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     role: UserRole,
     customUsername?: string
   ) => {
-    if (!appUser || appUser.role !== 'admin') {
-      throw new Error('هذه العملية لمدير النظام فقط.');
+    if (!appUser || (appUser.role !== 'admin' && appUser.role !== 'management')) {
+      throw new Error('هذه العملية للمصرح لهم فقط.');
     }
 
     const trimmedInput = emailOrUsername.trim().toLowerCase();

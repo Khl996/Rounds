@@ -54,6 +54,13 @@ export function formatNumericDate(val: unknown): string {
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
+/** YYYY-M-D format for PDF reports, e.g. 2026-9-30 (never visually reversed) */
+export function formatPdfDate(val: unknown): string {
+  const d = toDate(val);
+  if (!d) return '—';
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
 /** اليوم / أمس / الاثنين، 28 سبتمبر (with the year when it is not the current one). */
 export function formatDayLabel(val: unknown, withWeekday = true): string {
   const d = toDate(val);
@@ -152,13 +159,14 @@ export function calculateDurationMinutes(startVal: unknown, endVal?: unknown): n
   return minutesBetween(startVal, endVal) ?? 0;
 }
 
-export const ROUND_TYPE_LABEL: Record<RoundType, string> = {
+export const ROUND_TYPE_LABEL: Record<string, string> = {
   maintenance: 'صيانة',
   cleaning: 'نظافة',
+  general: 'إشرافية',
 };
 
-export function roundTitle(type: RoundType): string {
-  return `جولة ${ROUND_TYPE_LABEL[type] ?? ''}`.trim();
+export function roundTitle(_type?: unknown): string {
+  return 'جولة إشرافية';
 }
 
 export const ROUND_STATUS_LABEL: Record<RoundStatus, string> = {

@@ -6,12 +6,13 @@ import { Button } from '../../components/ui/Button';
 import { useBackClose } from '../../hooks/useBackClose';
 import {
   formatDuration,
-  formatNumericDate,
+  formatPdfDate,
   formatTime,
   OBSERVATION_STATUS_LABEL,
   ROUND_STATUS_LABEL,
   ROUND_TYPE_LABEL,
   toDate,
+  toMillis,
 } from '../../utils/formatters';
 import { getRoundCode } from '../../utils/roundCode';
 import './report.css';
@@ -39,6 +40,15 @@ function sameDay(a: unknown, b: unknown): boolean {
   return !!da && !!db && da.toDateString() === db.toDateString();
 }
 
+interface DepartmentGroup {
+  key: string;
+  isDepartment: boolean;
+  buildingName: string;
+  departmentName?: string;
+  departmentHeadName?: string;
+  observations: Observation[];
+}
+
 export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, onClose }) => {
   useBackClose(true, onClose);
 
@@ -49,6 +59,63 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
   const code = getRoundCode(round);
   const openCount = observations.filter((o) => o.status === 'open').length;
   const completed = round.status === 'completed';
+
+  // Group observations by department, collecting all interleaved observations for the same department.
+  const groups = useMemo(() => {
+    const map = new Map<string, DepartmentGroup>();
+
+    for (const obs of observations) {
+      let key: string;
+      let isDept = false;
+      let bName = obs.buildingName?.trim() || '';
+      let dName = obs.departmentName?.trim() || '';
+      const dHead = obs.departmentHeadName?.trim() || '';
+
+      if (dName) {
+        isDept = true;
+        key = `dept:${bName}:${dName}`;
+      } else if (bName) {
+        key = `bldg:${bName}`;
+      } else {
+        // Fallback for historical observations with combined locationName
+        const loc = obs.locationName?.trim() || '';
+        if (loc.includes(' › ')) {
+          const parts = loc.split(' › ');
+          bName = parts[0]?.trim() || '';
+          dName = parts.slice(1).join(' › ').trim();
+          isDept = true;
+          key = `dept:${bName}:${dName}`;
+        } else {
+          bName = loc || 'الموقع العام';
+          key = `bldg:${bName}`;
+        }
+      }
+
+      let existing = map.get(key);
+      if (!existing) {
+        existing = {
+          key,
+          isDepartment: isDept,
+          buildingName: bName,
+          departmentName: dName || undefined,
+          departmentHeadName: dHead || undefined,
+          observations: [],
+        };
+        map.set(key, existing);
+      } else if (!existing.departmentHeadName && dHead) {
+        existing.departmentHeadName = dHead;
+      }
+
+      existing.observations.push(obs);
+    }
+
+    const result = [...map.values()];
+    // Inside each group, sort chronologically by createdAt
+    for (const grp of result) {
+      grp.observations.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+    }
+    return result;
+  }, [observations]);
 
   // Fit the A4 sheet to narrow screens.
   useLayoutEffect(() => {
@@ -76,7 +143,6 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
   const print = async () => {
     await document.fonts?.ready;
     const previousTitle = document.title;
-    // Browsers use the title as the suggested PDF file name.
     document.title = code;
     const restore = () => {
       document.title = previousTitle;
@@ -86,12 +152,12 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
     window.print();
   };
 
-  // Page footer, repeated on every printed page. The code is wrapped in LTR isolates so it stays
-  // one unit inside the Arabic line.
+  // Page footer: date rendered in exact YYYY-M-D isolated as LTR
   const footerStyle = `font-family: "IBM Plex Sans Arabic", sans-serif; font-size: 7.5pt; color: #64748b; direction: rtl; white-space: nowrap;`;
+  const formattedPdfDate = formatPdfDate(generatedAt);
   const pageRules = `@page {
   @bottom-right { content: ${cssString(`رقم الجولة: ⁦${code}⁩`)}; ${footerStyle} }
-  @bottom-center { content: ${cssString(`تاريخ إنشاء التقرير: ${formatNumericDate(generatedAt)} — ${formatTime(generatedAt)}`)}; ${footerStyle} }
+  @bottom-center { content: ${cssString(`تاريخ إنشاء التقرير: ⁦${formattedPdfDate}⁩ — ⁦${formatTime(generatedAt)}⁩`)}; ${footerStyle} }
   @bottom-left { content: "الصفحة " counter(page) " من " counter(pages); ${footerStyle} }
   @top-left { content: ""; }
   @top-center { content: ""; }
@@ -99,9 +165,8 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
 }`;
 
   const meta: [string, React.ReactNode][] = [
-    ['رقم الجولة', <span dir="ltr">{code}</span>],
-    ['نوع الجولة', ROUND_TYPE_LABEL[round.type]],
-    ['التاريخ', formatNumericDate(round.startedAt)],
+    ['رقم الجولة', <span dir="ltr" className="font-mono">{code}</span>],
+    ['التاريخ', <span dir="ltr" className="font-mono">{formatPdfDate(round.startedAt)}</span>],
     ['الحالة', ROUND_STATUS_LABEL[round.status]],
     ['المشرف', round.supervisorName],
     ['وقت البداية', formatTime(round.startedAt)],
@@ -155,60 +220,103 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
             مغلقة: {observations.length - openCount}
           </p>
 
-          <table className="rpt-table">
-            <colgroup>
-              <col style={{ width: '8mm' }} />
-              <col style={{ width: '30mm' }} />
-              <col style={{ width: '19mm' }} />
-              <col />
-              <col style={{ width: '36mm' }} />
-              <col style={{ width: '27mm' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th className="num">م</th>
-                <th>الموقع</th>
-                <th>النوع</th>
-                <th>الملاحظة</th>
-                <th>الإجراء</th>
-                <th>الحالة</th>
-              </tr>
-            </thead>
-            <tbody>
-              {observations.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="empty">
-                    لم تُسجَّل ملاحظات في هذه الجولة.
-                  </td>
-                </tr>
-              ) : (
-                observations.map((obs, index) => (
-                  <tr key={obs.id}>
-                    <td className="num">{index + 1}</td>
-                    <td>{obs.locationName}</td>
-                    <td>{obs.categoryName}</td>
-                    <td>{obs.description}</td>
-                    <td className={obs.actionTaken ? undefined : 'muted'}>{obs.actionTaken || '—'}</td>
-                    <td>
-                      <span className={`rpt-status ${obs.status}`}>{OBSERVATION_STATUS_LABEL[obs.status]}</span>
-                      {obs.status === 'resolved' && (obs.resolvedByName || obs.resolvedAt) && (
-                        <span className="rpt-resolution">
-                          {obs.resolvedByName}
-                          {obs.resolvedByName && obs.resolvedAt && <br />}
-                          {obs.resolvedAt && (
-                            <>
-                              {!sameDay(obs.resolvedAt, round.startedAt) && `${formatNumericDate(obs.resolvedAt)} `}
-                              {formatTime(obs.resolvedAt)}
-                            </>
+          {observations.length === 0 ? (
+            <div className="my-8 rounded border border-dashed border-slate-300 p-6 text-center text-slate-500">
+              لم تُسجَّل ملاحظات في هذه الجولة.
+            </div>
+          ) : (
+            groups.map((grp) => (
+              <section key={grp.key} className="rpt-dept-group">
+                <header className="rpt-dept-header">
+                  {grp.isDepartment ? (
+                    <h2 className="rpt-dept-title">
+                      {grp.buildingName ? `${grp.buildingName} › ${grp.departmentName}` : grp.departmentName}
+                    </h2>
+                  ) : (
+                    <div>
+                      <h2 className="rpt-dept-title">{grp.buildingName}</h2>
+                      <p className="rpt-dept-subtitle">ملاحظات عامة بالمبنى</p>
+                    </div>
+                  )}
+                </header>
+
+                <table className="rpt-table">
+                  <colgroup>
+                    <col style={{ width: '8mm' }} />
+                    <col style={{ width: '20mm' }} />
+                    <col style={{ width: '22mm' }} />
+                    <col />
+                    <col style={{ width: '38mm' }} />
+                    <col style={{ width: '28mm' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th className="num">م</th>
+                      <th>الوقت</th>
+                      <th>النوع</th>
+                      <th>الملاحظة</th>
+                      <th>الإجراء</th>
+                      <th>الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grp.observations.map((obs, index) => (
+                      <tr key={obs.id}>
+                        <td className="num">{index + 1}</td>
+                        <td className="muted">{formatTime(obs.createdAt)}</td>
+                        <td>{obs.categoryName}</td>
+                        <td>{obs.description}</td>
+                        <td className={obs.actionTaken ? undefined : 'muted'}>{obs.actionTaken || '—'}</td>
+                        <td>
+                          <span className={`rpt-status ${obs.status}`}>{OBSERVATION_STATUS_LABEL[obs.status]}</span>
+                          {obs.status === 'resolved' && (obs.resolvedByName || obs.resolvedAt) && (
+                            <span className="rpt-resolution">
+                              {obs.resolvedByName}
+                              {obs.resolvedByName && obs.resolvedAt && <br />}
+                              {obs.resolvedAt && (
+                                <>
+                                  {!sameDay(obs.resolvedAt, round.startedAt) && (
+                                    <span dir="ltr" className="font-mono">
+                                      {formatPdfDate(obs.resolvedAt)}{' '}
+                                    </span>
+                                  )}
+                                  {formatTime(obs.resolvedAt)}
+                                </>
+                              )}
+                            </span>
                           )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Show signature block ONLY for department groups */}
+                {grp.isDepartment && (
+                  <div className="rpt-dept-signature">
+                    <div className="rpt-dept-sig-row">
+                      <div className="rpt-dept-sig-item">
+                        <span className="rpt-dept-sig-label">رئيس القسم: </span>
+                        <span className="rpt-dept-sig-val">
+                          {grp.departmentHeadName ? grp.departmentHeadName : '____________________'}
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      </div>
+                      <div className="rpt-dept-sig-item">
+                        <span className="rpt-dept-sig-label">التوقيع: </span>
+                        <span className="rpt-dept-sig-line" />
+                      </div>
+                      <div className="rpt-dept-sig-item">
+                        <span className="rpt-dept-sig-label">التاريخ: </span>
+                        <span dir="ltr" className="font-mono text-slate-400">
+                          ____ / ____ / ______
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            ))
+          )}
 
           {round.summary && (
             <section className="rpt-section">
@@ -217,18 +325,22 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
             </section>
           )}
 
-          <section className="rpt-signatures">
-            <div>
-              <p className="role">المشرف</p>
-              <p className="name">{round.supervisorName}</p>
-              <div className="line" />
-              <p className="hint">التوقيع</p>
-            </div>
-            <div>
-              <p className="role">{round.type === 'cleaning' ? 'مسؤول النظافة' : 'مسؤول الصيانة'}</p>
-              <p className="name" />
-              <div className="line" />
-              <p className="hint">التوقيع</p>
+          <section className="rpt-final-signature">
+            <div className="rpt-final-sig-box">
+              <div className="rpt-final-sig-item">
+                <span className="rpt-final-sig-label">مدير الصيانة:</span>
+                <span className="rpt-final-sig-line">____________________</span>
+              </div>
+              <div className="rpt-final-sig-item">
+                <span className="rpt-final-sig-label">التوقيع:</span>
+                <span className="rpt-final-sig-line">____________________________</span>
+              </div>
+              <div className="rpt-final-sig-item">
+                <span className="rpt-final-sig-label">التاريخ:</span>
+                <span dir="ltr" className="font-mono text-slate-500">
+                  ____ / ____ / ______
+                </span>
+              </div>
             </div>
           </section>
         </article>

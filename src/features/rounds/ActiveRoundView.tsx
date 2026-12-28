@@ -15,7 +15,7 @@ interface ActiveRoundViewProps {
   observations: Observation[];
   locations: LocationItem[];
   categories: CategoryItem[];
-  onAddObservation: (location: LocationItem, category: CategoryItem, description: string, actionTaken?: string) => Promise<void>;
+  onAddObservation: (location: any, category: CategoryItem, description: string, actionTaken?: string) => Promise<void>;
   onFinish: (summary?: string) => Promise<void>;
   onOpenObservation: (id: string) => void;
   onBack: () => void;
@@ -40,9 +40,9 @@ export const ActiveRoundView: React.FC<ActiveRoundViewProps> = ({
     observations[observations.length - 1]?.locationId
   );
 
-  const save = async (location: LocationItem, category: CategoryItem, description: string, actionTaken?: string) => {
+  const save = async (location: any, category: CategoryItem, description: string, actionTaken?: string) => {
     await onAddObservation(location, category, description, actionTaken);
-    setLastLocationId(location.id);
+    setLastLocationId(location.locationId || location.id);
     setAdding(false);
     showToast('تم الحفظ');
   };

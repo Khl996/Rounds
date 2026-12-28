@@ -10,11 +10,11 @@ export interface NavItem {
   badge?: number;
 }
 
-export function getNavItems(isAdmin: boolean, openCount: number): NavItem[] {
+export function getNavItems(canManage: boolean, openCount: number): NavItem[] {
   return [
     { id: 'home', label: 'الرئيسية', icon: Home },
     { id: 'observations', label: 'الملاحظات', icon: ListChecks, badge: openCount },
-    ...(isAdmin ? [{ id: 'admin' as const, label: 'الإدارة', icon: Settings }] : []),
+    ...(canManage ? [{ id: 'admin' as const, label: 'الإدارة', icon: Settings }] : []),
   ];
 }
 

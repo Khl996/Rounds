@@ -95,6 +95,72 @@
   color: #cbd5e1;
 }
 
+/* Department Groups */
+.rpt-dept-group {
+  margin-top: 6mm;
+  break-inside: auto;
+}
+
+.rpt-dept-header {
+  padding-bottom: 2mm;
+  margin-bottom: 2.5mm;
+  border-bottom: 1.25pt solid #334155;
+}
+
+.rpt-dept-title {
+  margin: 0;
+  font-size: 11pt;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.rpt-dept-subtitle {
+  margin: 0.8mm 0 0;
+  font-size: 8.5pt;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.rpt-dept-signature {
+  margin-top: 3mm;
+  margin-bottom: 5mm;
+  padding: 3mm 4mm;
+  border: 0.75pt solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.rpt-dept-sig-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6mm;
+  font-size: 8.5pt;
+}
+
+.rpt-dept-sig-item {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}
+
+.rpt-dept-sig-label {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.rpt-dept-sig-val {
+  color: #334155;
+}
+
+.rpt-dept-sig-line {
+  border-bottom: 1pt dotted #64748b;
+  min-width: 35mm;
+  display: inline-block;
+}
+
 /* Observations table */
 .rpt-table {
   width: 100%;
@@ -182,6 +248,41 @@
 .rpt-section p {
   margin: 0;
   white-space: pre-line;
+}
+
+/* Final approval: Maintenance Manager only */
+.rpt-final-signature {
+  margin-top: 10mm;
+  padding: 4.5mm 5mm;
+  border: 1pt solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.rpt-final-sig-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8mm;
+  font-size: 9.5pt;
+}
+
+.rpt-final-sig-item {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+}
+
+.rpt-final-sig-label {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.rpt-final-sig-line {
+  color: #334155;
+  letter-spacing: 0.5px;
 }
 
 /* Signatures (layout only, no approval workflow) */

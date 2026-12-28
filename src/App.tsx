@@ -17,18 +17,17 @@ import { AuthView } from './features/auth/AuthView';
 import { HomeView } from './features/home/HomeView';
 import { ActiveRoundView } from './features/rounds/ActiveRoundView';
 import { RoundDetailsView } from './features/rounds/RoundDetailsView';
-import { StartRoundSheet } from './features/rounds/StartRoundSheet';
 import { ObservationsView } from './features/observations/ObservationsView';
 import { ObservationSheet } from './features/observations/ObservationSheet';
 import { AdminManagementView } from './features/admin/AdminManagementView';
-import { AppUser, RoundType } from './types';
+import { AppUser } from './types';
 import { groupByRound } from './utils/observations';
 
 /** A screen pushed on top of the tabs. */
 type Screen = { kind: 'activeRound' } | { kind: 'round'; roundId: string } | null;
 
 function AuthenticatedApp({ user }: { user: AppUser }) {
-  const { isAdmin, logout } = useAuth();
+  const { isAdmin, isManagement, logout } = useAuth();
   const { rounds, activeRound, loading: roundsLoading, error: roundsError, startRound, finishRound } = useRounds();
   const {
     observations,
@@ -44,14 +43,14 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
 
   const [tab, setTab] = useState<NavTab>('home');
   const [screen, setScreen] = useState<Screen>(null);
-  const [startOpen, setStartOpen] = useState(false);
   const [observationId, setObservationId] = useState<string | null>(null);
 
   useBackClose(screen !== null, () => setScreen(null));
 
   const byRound = useMemo(() => groupByRound(observations), [observations]);
   const openCount = useMemo(() => observations.filter((o) => o.status === 'open').length, [observations]);
-  const navItems = getNavItems(isAdmin, openCount);
+  const canManage = isAdmin || isManagement;
+  const navItems = getNavItems(canManage, openCount);
 
   const screenKey = screen?.kind === 'round' ? screen.roundId : screen?.kind;
   useEffect(() => {
@@ -74,10 +73,13 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
 
   const resumeRound = () => setScreen({ kind: 'activeRound' });
 
-  const handleStart = async (type: RoundType) => {
-    await startRound(type);
-    setStartOpen(false);
-    setScreen({ kind: 'activeRound' });
+  const handleStart = async () => {
+    try {
+      await startRound();
+      setScreen({ kind: 'activeRound' });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر بدء الجولة');
+    }
   };
 
   const handleFinish = async (summary?: string) => {
@@ -153,7 +155,7 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
               await addObservation(null, location, category, description, actionTaken);
             }}
           />
-        ) : tab === 'admin' && isAdmin ? (
+        ) : tab === 'admin' && canManage ? (
           <AdminManagementView master={master} />
         ) : (
           <HomeView
@@ -164,7 +166,7 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
             rounds={rounds}
             countsByRound={byRound}
             openObservationCount={openCount}
-            onStartRound={() => setStartOpen(true)}
+            onStartRound={handleStart}
             onResumeRound={resumeRound}
             onOpenRound={(roundId) => setScreen({ kind: 'round', roundId })}
             onOpenObservations={() => changeTab('observations')}
@@ -175,7 +177,6 @@ function AuthenticatedApp({ user }: { user: AppUser }) {
 
       <BottomNav items={navItems} currentTab={tab} onTabChange={changeTab} />
 
-      {startOpen && <StartRoundSheet onClose={() => setStartOpen(false)} onStart={handleStart} />}
       {observationSheet}
     </div>
   );

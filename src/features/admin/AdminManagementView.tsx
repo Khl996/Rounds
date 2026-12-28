@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Plus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Edit2, Plus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUsers } from '../../hooks/useUsers';
 import { MasterData } from '../../hooks/useMasterData';
@@ -15,13 +15,14 @@ type AdminTab = 'users' | 'locations' | 'categories';
 
 type Editing =
   | { kind: 'user'; item?: AppUser }
-  | { kind: 'location'; item?: LocationItem }
+  | { kind: 'building'; item?: LocationItem }
+  | { kind: 'department'; buildingId: string; item?: LocationItem }
   | { kind: 'category'; item?: CategoryItem };
 
+// Only TWO business roles exposed in UI: إدارة and مشرف
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: 'supervisor', label: 'مشرف' },
   { value: 'management', label: 'إدارة' },
-  { value: 'admin', label: 'مدير' },
+  { value: 'supervisor', label: 'مشرف' },
 ];
 
 export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }) => {
@@ -29,6 +30,7 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
   const { users, loading: usersLoading, error: usersError, updateUser } = useUsers();
   const showToast = useToast();
   const [tab, setTab] = useState<AdminTab>('users');
+  const [selectedBuilding, setSelectedBuilding] = useState<LocationItem | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [seeding, setSeeding] = useState(false);
 
@@ -43,14 +45,52 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
     setSeeding(false);
   };
 
+  const handleTabChange = (next: AdminTab) => {
+    setTab(next);
+    setSelectedBuilding(null);
+  };
+
+  // If selected building was updated in master data, keep reference fresh
+  const currentBuilding = selectedBuilding
+    ? master.buildings.find((b) => b.id === selectedBuilding.id) || selectedBuilding
+    : null;
+
+  const currentDepartments = currentBuilding
+    ? master.getDepartmentsForBuilding(currentBuilding.id)
+    : [];
+
   const countLabel =
     tab === 'users'
-      ? formatCount(users.length, { zero: 'لا يوجد مستخدمون', one: 'مستخدم واحد', two: 'مستخدمان', few: 'مستخدمين', many: 'مستخدمًا' })
+      ? formatCount(users.length, {
+          zero: 'لا يوجد مستخدمون',
+          one: 'مستخدم واحد',
+          two: 'مستخدمان',
+          few: 'مستخدمين',
+          many: 'مستخدمًا',
+        })
       : tab === 'locations'
-        ? formatCount(master.locations.length, { zero: 'لا توجد مواقع', one: 'موقع واحد', two: 'موقعان', few: 'مواقع', many: 'موقعًا' })
-        : formatCount(master.categories.length, { zero: 'لا توجد تصنيفات', one: 'تصنيف واحد', two: 'تصنيفان', few: 'تصنيفات', many: 'تصنيفًا' });
-
-  const emptyMaster = (tab === 'locations' && master.locations.length === 0) || (tab === 'categories' && master.categories.length === 0);
+        ? currentBuilding
+          ? formatCount(currentDepartments.length, {
+              zero: 'لا توجد أقسام',
+              one: 'قسم واحد',
+              two: 'قسمان',
+              few: 'أقسام',
+              many: 'قسمًا',
+            })
+          : formatCount(master.buildings.length, {
+              zero: 'لا توجد مبانٍ',
+              one: 'مبنى واحد',
+              two: 'مبنيان',
+              few: 'مبانٍ',
+              many: 'مبنى',
+            })
+        : formatCount(master.categories.length, {
+            zero: 'لا توجد تصنيفات',
+            one: 'تصنيف واحد',
+            two: 'تصنيفان',
+            few: 'تصنيفات',
+            many: 'تصنيفًا',
+          });
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-6 pb-28 sm:pb-12">
@@ -59,7 +99,7 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
       <Segmented
         className="mt-4"
         value={tab}
-        onChange={setTab}
+        onChange={handleTabChange}
         options={[
           { value: 'users', label: 'المستخدمون' },
           { value: 'locations', label: 'المواقع' },
@@ -67,65 +107,243 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
         ]}
       />
 
-      <div className="mt-5 flex items-center justify-between">
-        <p className="px-1 text-sm text-slate-500">{countLabel}</p>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() =>
-            setEditing(tab === 'users' ? { kind: 'user' } : tab === 'locations' ? { kind: 'location' } : { kind: 'category' })
-          }
-        >
-          <Plus className="size-4" />
-          إضافة
-        </Button>
-      </div>
+      {/* Locations Sub-header / Back button when inside a building */}
+      {tab === 'locations' && currentBuilding ? (
+        <div className="mt-4 space-y-3">
+          <button
+            type="button"
+            onClick={() => setSelectedBuilding(null)}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          >
+            <ArrowRight className="size-4" />
+            العودة إلى المباني
+          </button>
 
-      {(usersError || master.error) && <p className="mt-3 text-sm text-red-600">{tab === 'users' ? usersError : master.error}</p>}
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-sky-600">المبنى المحدد</span>
+              <h2 className="text-lg font-bold text-slate-900">{currentBuilding.name}</h2>
+              <p className="text-xs text-slate-500">
+                {currentDepartments.length === 0
+                  ? 'بدون أقسام (تسجل الملاحظات على المبنى مباشرة)'
+                  : `${currentDepartments.length} أقسام تابعة`}
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setEditing({ kind: 'building', item: currentBuilding })}
+            >
+              <Edit2 className="size-3.5" />
+              تعديل المبنى
+            </Button>
+          </div>
 
-      {tab === 'users' && usersLoading ? null : emptyMaster && !master.loading ? (
-        <div className="mt-3 rounded-2xl border border-dashed border-slate-300 px-4 py-8 text-center">
-          <p className="text-slate-500">أضف {tab === 'locations' ? 'المواقع' : 'التصنيفات'} يدويًا، أو ابدأ بالقائمة الأساسية.</p>
-          <Button variant="secondary" size="sm" className="mt-4" disabled={seeding} onClick={seed}>
-            إضافة القائمة الأساسية
-          </Button>
+          <div className="flex items-center justify-between pt-2">
+            <p className="px-1 text-sm text-slate-500">
+              الأقسام ({countLabel})
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setEditing({ kind: 'department', buildingId: currentBuilding.id })
+              }
+            >
+              <Plus className="size-4" />
+              إضافة قسم
+            </Button>
+          </div>
         </div>
       ) : (
+        <div className="mt-5 flex items-center justify-between">
+          <p className="px-1 text-sm text-slate-500">{countLabel}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              setEditing(
+                tab === 'users'
+                  ? { kind: 'user' }
+                  : tab === 'locations'
+                    ? { kind: 'building' }
+                    : { kind: 'category' }
+              )
+            }
+          >
+            <Plus className="size-4" />
+            {tab === 'locations' ? 'إضافة مبنى' : 'إضافة'}
+          </Button>
+        </div>
+      )}
+
+      {(usersError || master.error) && (
+        <p className="mt-3 text-sm text-red-600">{tab === 'users' ? usersError : master.error}</p>
+      )}
+
+      {/* Users Tab */}
+      {tab === 'users' && !usersLoading && (
         <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          {tab === 'users' &&
-            users.map((user) => {
-              const roleLabel =
-                user.role === 'admin' ? 'مدير' : user.role === 'management' ? 'إدارة' : 'مشرف';
-              const displayIdentifier =
-                user.username ||
-                (user.email.endsWith('@rounds.app')
-                  ? user.email.replace('@rounds.app', '')
-                  : user.email);
-              return (
-                <AdminRow
-                  key={user.id}
-                  title={user.id === appUser?.id ? `${user.fullName} (أنت)` : user.fullName}
-                  subtitle={
-                    <>
-                      {roleLabel} · <span dir="ltr">{displayIdentifier}</span>
-                    </>
-                  }
-                  inactive={!user.active}
-                  onClick={() => setEditing({ kind: 'user', item: user })}
-                />
-              );
-            })}
-          {tab === 'locations' &&
-            master.locations.map((loc) => (
+          {users.map((user) => {
+            const roleLabel =
+              user.role === 'admin' ? 'إدارة' : user.role === 'management' ? 'إدارة' : 'مشرف';
+            const displayIdentifier =
+              user.username ||
+              (user.email.endsWith('@rounds.app') ? user.email.replace('@rounds.app', '') : user.email);
+            return (
               <AdminRow
-                key={loc.id}
-                title={loc.name}
-                subtitle={[loc.building, loc.floor].filter(Boolean).join(' · ') || undefined}
-                inactive={loc.active === false}
-                onClick={() => setEditing({ kind: 'location', item: loc })}
+                key={user.id}
+                title={user.id === appUser?.id ? `${user.fullName} (أنت)` : user.fullName}
+                subtitle={
+                  <>
+                    {roleLabel} · <span dir="ltr">{displayIdentifier}</span>
+                  </>
+                }
+                inactive={!user.active}
+                onClick={() => setEditing({ kind: 'user', item: user })}
               />
-            ))}
-          {tab === 'categories' &&
+            );
+          })}
+        </div>
+      )}
+
+      {/* Locations Tab: Level 1 (Buildings List) */}
+      {tab === 'locations' && !currentBuilding && (
+        <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {master.buildings.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-slate-500">لا توجد مبانٍ مضافة بعد.</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4"
+                disabled={seeding}
+                onClick={seed}
+              >
+                إضافة القائمة الأساسية
+              </Button>
+            </div>
+          ) : (
+            master.buildings.map((bldg) => {
+              const depts = master.getDepartmentsForBuilding(bldg.id);
+              const deptLabel =
+                depts.length > 0
+                  ? `${depts.length} ${
+                      depts.length === 1
+                        ? 'قسم'
+                        : depts.length === 2
+                          ? 'قسمان'
+                          : depts.length <= 10
+                            ? 'أقسام'
+                            : 'قسمًا'
+                    }`
+                  : 'بدون أقسام';
+              return (
+                <div key={bldg.id} className="flex items-center justify-between pr-4 hover:bg-slate-50">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBuilding(bldg)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 py-3.5 text-start"
+                  >
+                    <span className="min-w-0">
+                      <span
+                        className={`block truncate text-[15px] font-medium ${
+                          bldg.active === false ? 'text-slate-400' : 'text-slate-900'
+                        }`}
+                      >
+                        {bldg.name}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[13px] text-slate-500">
+                        {deptLabel}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2 pl-2 text-slate-400">
+                      {bldg.active === false && <span className="text-xs">معطّل</span>}
+                      <span className="text-xs text-sky-700 font-medium">فتح الأقسام</span>
+                      <ChevronLeft className="size-5" />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ kind: 'building', item: bldg })}
+                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 ml-2"
+                    title="تعديل المبنى"
+                  >
+                    <Edit2 className="size-4" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Locations Tab: Level 2 (Departments List inside selected building) */}
+      {tab === 'locations' && currentBuilding && (
+        <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {currentDepartments.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-slate-500">
+                لا توجد أقسام في هذا المبنى بعد.
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                يمكن للمشرفين تسجيل الملاحظات على المبنى مباشرة، أو يمكنك إضافة أقسام له.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4"
+                onClick={() =>
+                  setEditing({ kind: 'department', buildingId: currentBuilding.id })
+                }
+              >
+                <Plus className="size-4" />
+                إضافة قسم جديد
+              </Button>
+            </div>
+          ) : (
+            currentDepartments.map((dept) => (
+              <AdminRow
+                key={dept.id}
+                title={dept.name}
+                subtitle={
+                  dept.departmentHeadName ? (
+                    <>رئيس القسم: {dept.departmentHeadName}</>
+                  ) : (
+                    'بدون رئيس قسم محدد'
+                  )
+                }
+                inactive={dept.active === false}
+                onClick={() =>
+                  setEditing({
+                    kind: 'department',
+                    buildingId: currentBuilding.id,
+                    item: dept,
+                  })
+                }
+              />
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Categories Tab */}
+      {tab === 'categories' && (
+        <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {master.categories.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-slate-500">لا توجد تصنيفات مضافة بعد.</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4"
+                disabled={seeding}
+                onClick={seed}
+              >
+                إضافة القائمة الأساسية
+              </Button>
+            </div>
+          ) : (
             master.categories.map((cat) => (
               <AdminRow
                 key={cat.id}
@@ -133,10 +351,12 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
                 inactive={cat.active === false}
                 onClick={() => setEditing({ kind: 'category', item: cat })}
               />
-            ))}
+            ))
+          )}
         </div>
       )}
 
+      {/* Sheets */}
       {editing?.kind === 'user' && (
         <UserSheet
           user={editing.item}
@@ -145,11 +365,30 @@ export const AdminManagementView: React.FC<{ master: MasterData }> = ({ master }
           onClose={() => setEditing(null)}
         />
       )}
-      {editing?.kind === 'location' && (
-        <LocationSheet location={editing.item} master={master} onClose={() => setEditing(null)} />
+
+      {editing?.kind === 'building' && (
+        <BuildingSheet
+          building={editing.item}
+          master={master}
+          onClose={() => setEditing(null)}
+        />
       )}
+
+      {editing?.kind === 'department' && (
+        <DepartmentSheet
+          buildingId={editing.buildingId}
+          department={editing.item}
+          master={master}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
       {editing?.kind === 'category' && (
-        <CategorySheet category={editing.item} master={master} onClose={() => setEditing(null)} />
+        <CategorySheet
+          category={editing.item}
+          master={master}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );
@@ -244,12 +483,15 @@ const UserSheet: React.FC<{
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>(user?.role ?? 'supervisor');
+  // Business role is either management (إدارة) or supervisor (مشرف)
+  const [role, setRole] = useState<UserRole>(user?.role === 'admin' ? 'management' : user?.role ?? 'supervisor');
 
   const save = async () => {
     if (!fullName.trim()) throw new Error('اكتب الاسم.');
     if (user) {
-      await updateUser(user.id, { fullName: fullName.trim(), ...(isSelf ? {} : { role }) });
+      // If user was technical admin, preserve admin role; otherwise use selected business role
+      const nextRole = user.role === 'admin' ? 'admin' : role;
+      await updateUser(user.id, { fullName: fullName.trim(), ...(isSelf ? {} : { role: nextRole }) });
       showToast('تم الحفظ');
     } else {
       if (!identifier.trim()) throw new Error('اكتب اسم المستخدم.');
@@ -261,7 +503,7 @@ const UserSheet: React.FC<{
   };
 
   const toggle =
-    user && !isSelf
+    user && !isSelf && user.role !== 'admin'
       ? {
           label: user.active ? 'تعطيل الحساب' : 'تفعيل الحساب',
           run: async () => {
@@ -319,7 +561,7 @@ const UserSheet: React.FC<{
           </Field>
         </>
       )}
-      {!isSelf && (
+      {!isSelf && user?.role !== 'admin' && (
         <div>
           <span className="mb-1.5 block text-sm font-medium text-slate-700">الصلاحية</span>
           <Segmented value={role} onChange={setRole} options={ROLE_OPTIONS} />
@@ -329,48 +571,102 @@ const UserSheet: React.FC<{
   );
 };
 
-const LocationSheet: React.FC<{ location?: LocationItem; master: MasterData; onClose: () => void }> = ({
-  location,
-  master,
-  onClose,
-}) => {
+const BuildingSheet: React.FC<{
+  building?: LocationItem;
+  master: MasterData;
+  onClose: () => void;
+}> = ({ building, master, onClose }) => {
   const showToast = useToast();
-  const [name, setName] = useState(location?.name ?? '');
-  const [building, setBuilding] = useState(location?.building ?? '');
-  const [floor, setFloor] = useState(location?.floor ?? '');
+  const [name, setName] = useState(building?.name ?? '');
 
   const save = async () => {
-    if (!name.trim()) throw new Error('اكتب اسم الموقع.');
-    const data = { name: name.trim(), building: building.trim(), floor: floor.trim() };
-    if (location) {
-      await master.updateLocation(location.id, data);
+    if (!name.trim()) throw new Error('اكتب اسم المبنى.');
+    if (building) {
+      await master.updateBuilding(building.id, name.trim());
     } else {
-      await master.addLocation({ ...data, sortOrder: master.locations.length + 1 });
+      await master.addBuilding(name.trim());
     }
     showToast('تم الحفظ');
     onClose();
   };
 
-  const toggle = location
+  const toggle = building
     ? {
-        label: location.active !== false ? 'تعطيل الموقع' : 'تفعيل الموقع',
+        label: building.active !== false ? 'تعطيل المبنى' : 'تفعيل المبنى',
         run: async () => {
-          await master.updateLocation(location.id, { active: location.active === false });
+          await master.updateLocation(building.id, { active: building.active === false });
           onClose();
         },
       }
     : undefined;
 
   return (
-    <EditSheet title={location ? 'تعديل الموقع' : 'موقع جديد'} onClose={onClose} onSave={save} toggle={toggle}>
-      <Field label="اسم الموقع">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="قسم الطوارئ" className={inputClass} />
+    <EditSheet title={building ? 'تعديل المبنى' : 'مبنى جديد'} onClose={onClose} onSave={save} toggle={toggle}>
+      <Field label="اسم المبنى">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="مثال: المبنى الرئيسي"
+          className={inputClass}
+          autoFocus
+        />
       </Field>
-      <Field label="المبنى" optional>
-        <input value={building} onChange={(e) => setBuilding(e.target.value)} placeholder="المبنى الرئيسي" className={inputClass} />
+    </EditSheet>
+  );
+};
+
+const DepartmentSheet: React.FC<{
+  buildingId: string;
+  department?: LocationItem;
+  master: MasterData;
+  onClose: () => void;
+}> = ({ buildingId, department, master, onClose }) => {
+  const showToast = useToast();
+  const [name, setName] = useState(department?.name ?? '');
+  const [departmentHeadName, setDepartmentHeadName] = useState(department?.departmentHeadName ?? '');
+
+  const save = async () => {
+    if (!name.trim()) throw new Error('اكتب اسم القسم.');
+    if (department) {
+      await master.updateDepartment(department.id, {
+        name: name.trim(),
+        departmentHeadName: departmentHeadName.trim() || null,
+      });
+    } else {
+      await master.addDepartment(buildingId, name.trim(), departmentHeadName.trim() || undefined);
+    }
+    showToast('تم الحفظ');
+    onClose();
+  };
+
+  const toggle = department
+    ? {
+        label: department.active !== false ? 'تعطيل القسم' : 'تفعيل القسم',
+        run: async () => {
+          await master.updateDepartment(department.id, { active: department.active === false });
+          onClose();
+        },
+      }
+    : undefined;
+
+  return (
+    <EditSheet title={department ? 'تعديل القسم' : 'قسم جديد'} onClose={onClose} onSave={save} toggle={toggle}>
+      <Field label="اسم القسم">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="مثال: الطوارئ"
+          className={inputClass}
+          autoFocus
+        />
       </Field>
-      <Field label="الدور" optional>
-        <input value={floor} onChange={(e) => setFloor(e.target.value)} placeholder="الدور الأرضي" className={inputClass} />
+      <Field label="اسم رئيس القسم (اختياري)">
+        <input
+          value={departmentHeadName}
+          onChange={(e) => setDepartmentHeadName(e.target.value)}
+          placeholder="مثال: د. أحمد محمد"
+          className={inputClass}
+        />
       </Field>
     </EditSheet>
   );

@@ -12,9 +12,14 @@ export interface AppUser {
   createdAt: Timestamp | Date;
 }
 
+export type LocationType = 'building' | 'department';
+
 export interface LocationItem {
   id: string;
   name: string;
+  type?: LocationType;
+  parentId?: string | null;
+  departmentHeadName?: string | null;
   building?: string;
   floor?: string;
   department?: string;
@@ -31,14 +36,14 @@ export interface CategoryItem {
   createdAt?: Timestamp | Date;
 }
 
-export type RoundType = 'maintenance' | 'cleaning';
+export type RoundType = 'maintenance' | 'cleaning' | 'general';
 export type RoundStatus = 'in_progress' | 'completed';
 
 export interface Round {
   id: string;
   /** Human-readable, permanent round number, e.g. RND-20260928-A4F2. Missing on rounds created before it existed. */
   roundCode?: string;
-  type: RoundType;
+  type?: RoundType;
   supervisorId: string;
   supervisorName: string;
   status: RoundStatus;
@@ -59,6 +64,11 @@ export interface Observation {
   roundId?: string | null;
   source?: 'round' | 'management';
   orderNumber?: number;
+  buildingId?: string | null;
+  buildingName?: string | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
+  departmentHeadName?: string | null;
   locationId: string;
   locationName: string;
   categoryId: string;

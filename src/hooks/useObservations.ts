@@ -48,6 +48,12 @@ export function useObservations() {
               id: docSnap.id,
               orderNumber: data.orderNumber,
               roundId: data.roundId,
+              source: data.source,
+              buildingId: data.buildingId,
+              buildingName: data.buildingName,
+              departmentId: data.departmentId,
+              departmentName: data.departmentName,
+              departmentHeadName: data.departmentHeadName,
               locationId: data.locationId,
               locationName: data.locationName || '',
               categoryId: data.categoryId,
@@ -80,7 +86,7 @@ export function useObservations() {
 
   const addObservation = async (
     targetRoundId: string | null | undefined,
-    location: LocationItem,
+    location: any,
     category: CategoryItem,
     description: string,
     actionTaken?: string
@@ -96,11 +102,25 @@ export function useObservations() {
       ? observations.filter((o) => o.roundId === targetRoundId).length + 1
       : undefined;
 
+    const bId = location.buildingId || (location.type === 'building' ? location.id : location.parentId || null);
+    const bName = location.buildingName || (location.type === 'building' ? location.name : location.building || location.name);
+    const dId = location.departmentId || (location.type === 'department' ? location.id : null);
+    const dName = location.departmentName || (location.type === 'department' ? location.name : null);
+    const dHead = location.departmentHeadName || null;
+
+    const locId = location.locationId || location.id;
+    const locName = location.locationName || (dName ? `${bName} › ${dName}` : bName);
+
     const payload: Record<string, unknown> = {
       roundId: targetRoundId || null,
       source: isDirect ? 'management' : 'round',
-      locationId: location.id,
-      locationName: location.name,
+      locationId: locId,
+      locationName: locName,
+      buildingId: bId || null,
+      buildingName: bName || null,
+      departmentId: dId || null,
+      departmentName: dName || null,
+      departmentHeadName: dHead || null,
       categoryId: category.id,
       categoryName: category.name,
       description: description.trim(),

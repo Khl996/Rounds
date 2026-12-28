@@ -20,7 +20,7 @@ interface ObservationsViewProps {
   error: string | null;
   onOpenObservation: (id: string) => void;
   onAddDirectObservation?: (
-    location: LocationItem,
+    location: any,
     category: CategoryItem,
     description: string,
     actionTaken?: string

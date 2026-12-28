@@ -29,6 +29,12 @@ export const ObservationRow: React.FC<ObservationRowProps> = ({
   showAuthor = true,
   showStatus = true,
 }) => {
+  const displayLocation = observation.buildingName
+    ? observation.departmentName
+      ? `${observation.buildingName} › ${observation.departmentName}`
+      : observation.buildingName
+    : observation.locationName;
+
   const meta = [observation.categoryName, showAuthor ? observation.createdByName : null, formatTime(observation.createdAt)]
     .filter(Boolean)
     .join(' • ');
@@ -47,7 +53,7 @@ export const ObservationRow: React.FC<ObservationRowProps> = ({
           <span className="text-[15px] leading-snug text-slate-900">{observation.description}</span>
           {showStatus && <span className="pt-0.5"><StatusText status={observation.status} /></span>}
         </span>
-        <span className="mt-1 block text-sm text-slate-600">{observation.locationName}</span>
+        <span className="mt-1 block text-sm text-slate-600">{displayLocation}</span>
         <span className="mt-0.5 block text-[13px] text-slate-500">{meta}</span>
       </span>
     </button>
