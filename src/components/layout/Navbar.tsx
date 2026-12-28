@@ -1,7 +1,8 @@
+import {t as tr} from '../../language'
 import React from 'react';
-import { Home, ListChecks, Settings } from 'lucide-react';
+import { FileText, Route, Home, ListChecks, Settings } from 'lucide-react';
 
-export type NavTab = 'home' | 'observations' | 'admin';
+export type NavTab = 'field' | 'reports' | 'home' | 'observations' | 'admin';
 
 export interface NavItem {
   id: NavTab;
@@ -12,9 +13,11 @@ export interface NavItem {
 
 export function getNavItems(isAdmin: boolean, openCount: number): NavItem[] {
   return [
-    { id: 'home', label: 'الرئيسية', icon: Home },
-    { id: 'observations', label: 'الملاحظات', icon: ListChecks, badge: openCount },
-    ...(isAdmin ? [{ id: 'admin' as const, label: 'الإدارة', icon: Settings }] : []),
+    {id:'field',label:'الرئيسية',icon:Home},
+    {id:'home',label:'الجولات',icon:Route},
+    {id:'reports',label:'التقارير',icon:FileText},
+    { id: 'observations', label: tr('الملاحظات'), icon: ListChecks, badge: openCount },
+    ...(isAdmin ? [{ id: 'admin' as const, label: tr('الإدارة'), icon: Settings }] : []),
   ];
 }
 
@@ -49,10 +52,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ items, currentTab, onTabCh
                 </span>
               )}
             </span>
-            {item.label}
+            {tr(item.label)}
           </button>
         );
       })}
     </div>
   </nav>
 );
+

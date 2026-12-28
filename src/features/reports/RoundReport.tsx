@@ -18,7 +18,7 @@ import './report.css';
 
 // Optional branding for the printed header. The logo area is reserved even when empty.
 const REPORT_LOGO_URL: string | null = null;
-const REPORT_ORGANIZATION = '';
+const REPORT_ORGANIZATION = 'مستشفى إرادة والصحة النفسية بالقريات — إدارة التشغيل والصيانة';
 
 const PAPER_WIDTH_PX = (210 / 25.4) * 96;
 
@@ -182,7 +182,7 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
                   </td>
                 </tr>
               ) : (
-                observations.map((obs, index) => (
+                [...observations].sort((a,b)=>a.locationName.localeCompare(b.locationName,"ar")).map((obs, index) => (
                   <tr key={obs.id}>
                     <td className="num">{index + 1}</td>
                     <td>{obs.locationName}</td>
@@ -219,14 +219,8 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
 
           <section className="rpt-signatures">
             <div>
-              <p className="role">المشرف</p>
-              <p className="name">{round.supervisorName}</p>
-              <div className="line" />
-              <p className="hint">التوقيع</p>
-            </div>
-            <div>
-              <p className="role">{round.type === 'cleaning' ? 'مسؤول النظافة' : 'مسؤول الصيانة'}</p>
-              <p className="name" />
+              <p className="role">رئيس قسم الصيانة</p>
+<p className="name" />
               <div className="line" />
               <p className="hint">التوقيع</p>
             </div>
@@ -237,3 +231,4 @@ export const RoundReport: React.FC<RoundReportProps> = ({ round, observations, o
     document.body
   );
 };
+

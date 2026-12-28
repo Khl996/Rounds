@@ -4,10 +4,10 @@ import { ObservationStatus, RoundStatus, RoundType } from '../types';
 // Gregorian calendar with Latin digits: matches printed reports and the round code.
 const LOCALE = 'ar-SA-u-ca-gregory-nu-latn';
 
-const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
-const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' });
-const fullDateFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-const weekdayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const timeFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", hour: 'numeric', minute: '2-digit', hour12: true });
+const dayMonthFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", day: 'numeric', month: 'long' });
+const fullDateFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", day: 'numeric', month: 'long', year: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat(LOCALE, {timeZone:"Asia/Riyadh", weekday: 'long', day: 'numeric', month: 'long' });
 
 export function toDate(val: unknown): Date | null {
   if (!val) return null;
@@ -45,13 +45,13 @@ export function formatDate(val: unknown): string {
   return d ? fullDateFormat.format(d) : '—';
 }
 
-/** 28/09/2026 */
+/** Gregorian day in Riyadh. */
 export function formatNumericDate(val: unknown): string {
   const d = toDate(val);
   if (!d) return '—';
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${d.getFullYear()}`;
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(d);
 }
 
 /** اليوم / أمس / الاثنين، 28 سبتمبر (with the year when it is not the current one). */
@@ -153,7 +153,7 @@ export function calculateDurationMinutes(startVal: unknown, endVal?: unknown): n
 }
 
 export const ROUND_TYPE_LABEL: Record<RoundType, string> = {
-  maintenance: 'صيانة',
+  supervisory: 'إشرافية', maintenance: 'صيانة',
   cleaning: 'نظافة',
 };
 
@@ -187,3 +187,4 @@ export function normalizeArabic(text: string): string {
     .replace(/ة/g, 'ه')
     .trim();
 }
+

@@ -5,9 +5,7 @@ import {
   query,
   orderBy,
   where,
-  limit,
-  getDocs,
-  setDoc,
+  runTransaction,
   updateDoc,
   doc,
   serverTimestamp,
@@ -35,15 +33,21 @@ export function useRounds() {
     setLoading(true);
     setError(null);
 
-    const q = query(collection(db, 'rounds'), orderBy('startedAt', 'desc'));
+    const q =
+      appUser.role === 'supervisor'
+        ? query(collection(db, 'rounds'), where('supervisorId', '==', appUser.id))
+        : query(collection(db, 'rounds'), orderBy('startedAt', 'desc'));
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
         setRounds(
-          snapshot.docs.map((docSnap) => ({
-            id: docSnap.id,
-            ...(docSnap.data({ serverTimestamps: 'estimate' }) as Omit<Round, 'id'>),
-          }))
+          snapshot.docs
+            .slice()
+            .sort((a, b) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0))
+            .map((docSnap) => ({
+              id: docSnap.id,
+              ...(docSnap.data({ serverTimestamps: 'estimate' }) as Omit<Round, 'id'>),
+            })),
         );
         setLoading(false);
       },
@@ -52,7 +56,7 @@ export function useRounds() {
         setError('تعذر تحميل الجولات.');
         setRounds([]);
         setLoading(false);
-      }
+      },
     );
 
     return () => unsubscribe();
@@ -73,25 +77,26 @@ export function useRounds() {
       for (let attempt = 0; attempt < 5; attempt++) {
         const ref = doc(collection(db, 'rounds'));
         const roundCode = buildRoundCode(now, ref.id);
-        const clash = await getDocs(
-          query(collection(db, 'rounds'), where('roundCode', '==', roundCode), limit(1))
-        );
-        if (!clash.empty) continue;
-
-        await setDoc(ref, {
-          roundCode,
-          type,
-          supervisorId: appUser.id,
-          supervisorName: appUser.fullName,
-          status: 'in_progress',
-          startedAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-          observationCount: 0,
-          openCount: 0,
-          resolvedCount: 0,
-          summary: '',
+        const taken = await runTransaction(db, async (tx) => {
+          const key = doc(db, 'roundCodes', roundCode);
+          if ((await tx.get(key)).exists()) return true;
+          tx.set(key, { round: ref.id });
+          tx.set(ref, {
+            roundCode,
+            type,
+            supervisorId: appUser.id,
+            supervisorName: appUser.fullName,
+            status: 'in_progress',
+            startedAt: serverTimestamp(),
+            createdAt: serverTimestamp(),
+            observationCount: 0,
+            openCount: 0,
+            resolvedCount: 0,
+            summary: '',
+          });
+          return false;
         });
-        return ref.id;
+        if (!taken) return ref.id;
       }
     } catch (writeError) {
       console.error('Start round failed:', writeError);

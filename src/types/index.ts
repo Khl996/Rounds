@@ -7,6 +7,8 @@ export interface AppUser {
   fullName: string;
   email: string;
   username?: string;
+  jobId?: string;
+  employeeNo?: string;
   role: UserRole;
   active: boolean;
   createdAt: Timestamp | Date;
@@ -31,7 +33,7 @@ export interface CategoryItem {
   createdAt?: Timestamp | Date;
 }
 
-export type RoundType = 'maintenance' | 'cleaning';
+export type RoundType = 'supervisory' | 'maintenance' | 'cleaning';
 export type RoundStatus = 'in_progress' | 'completed';
 
 export interface Round {
@@ -87,3 +89,4 @@ export interface ObservationUpdate {
   createdByName: string;
   createdAt: Timestamp | Date;
 }
+

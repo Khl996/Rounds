@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { CategoryItem, LocationItem } from '../../types';
@@ -80,20 +81,20 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
         <div className="space-y-3">
           {error && <ErrorText>{error}</ErrorText>}
           <Button size="lg" full onClick={save} disabled={saving}>
-            {saving ? 'جارٍ الحفظ…' : 'حفظ'}
+            {saving ? 'جارٍ الحفظ…' : tr('حفظ')}
           </Button>
         </div>
       }
     >
       <div className="space-y-5 pt-1">
-        <Field label="الموقع">
+        <Field label={tr('الموقع')}>
           <select
             value={locationId}
             onChange={(e) => setLocationId(e.target.value)}
             className={`${inputClass} appearance-auto`}
           >
             <option value="" disabled>
-              اختر الموقع
+              {tr('اختر الموقع')}
             </option>
             {groups.map(([building, items]) =>
               building ? (
@@ -116,8 +117,8 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
         </Field>
 
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-slate-700">النوع</span>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="النوع">
+          <span className="mb-1.5 block text-sm font-medium text-slate-700">{tr('النوع')}</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr('النوع')}>
             {categories.map((cat) => {
               const selected = cat.id === categoryId;
               return (
@@ -140,7 +141,7 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
           </div>
         </div>
 
-        <Field label="الملاحظة">
+        <Field label={tr('الملاحظة')}>
           <textarea
             rows={3}
             value={description}
@@ -151,7 +152,7 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
         </Field>
 
         {showAction ? (
-          <Field label="الإجراء" optional>
+          <Field label={tr('الإجراء')} optional>
             <input
               type="text"
               autoFocus
@@ -175,3 +176,4 @@ export const AddObservationSheet: React.FC<AddObservationSheetProps> = ({
     </Sheet>
   );
 };
+

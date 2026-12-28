@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -47,7 +48,7 @@ export const Sheet: React.FC<SheetProps> = ({ title, onClose, children, footer }
             type="button"
             onClick={onClose}
             className="-me-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-            aria-label="إغلاق"
+            aria-label={tr('إغلاق')}
           >
             <X className="size-5" />
           </button>
@@ -63,3 +64,4 @@ export const Sheet: React.FC<SheetProps> = ({ title, onClose, children, footer }
     document.body
   );
 };
+
