@@ -1,3 +1,4 @@
+import {t as tr,english,Language} from '../../language'
 import React, { useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,11 +41,11 @@ export const AuthView: React.FC = () => {
           <span className="grid size-14 place-items-center rounded-2xl bg-sky-600 text-white">
             <ClipboardCheck className="size-7" />
           </span>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">ميدان</h1><p className="mt-1 text-slate-600">إدارة التشغيل والصيانة</p>
+          <h1 className="mt-4 text-2xl font-bold text-slate-900">{tr('ميدان')}</h1><p className="mt-1 text-slate-600">{tr('إدارة التشغيل والصيانة')}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-          <Field label="اسم المستخدم">
+        <div className="text-end"><Language/></div><form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+          <Field label={tr('اسم المستخدم')}>
             <input
               type="text"
               autoComplete="username"
@@ -53,12 +54,12 @@ export const AuthView: React.FC = () => {
               dir="ltr"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="اسم المستخدم"
+              placeholder={tr('اسم المستخدم')}
               className={`${inputClass} text-left`}
             />
           </Field>
 
-          <Field label="كلمة المرور">
+          <Field label={tr('كلمة المرور')}>
             <input
               type="password"
               autoComplete="current-password"
@@ -69,10 +70,10 @@ export const AuthView: React.FC = () => {
             />
           </Field>
 
-          {message && <ErrorText>{message}</ErrorText>}
+          {message && <ErrorText>{english?'Check your login details, account and connection.':message}</ErrorText>}
 
           <Button type="submit" size="lg" full disabled={submitting}>
-            {submitting ? 'جارٍ الدخول…' : 'دخول'}
+            {submitting ? tr('جارٍ الدخول…') : tr('دخول')}
           </Button>
         </form>
       </div>

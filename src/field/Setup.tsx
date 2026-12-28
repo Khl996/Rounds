@@ -1,3 +1,4 @@
+import {t as translate} from '../language'
 import { useState } from 'react';
 import { Plus, ArrowUp, Trash2 } from 'lucide-react';
 import { Sheet } from '../components/ui/Sheet';
@@ -36,9 +37,9 @@ export function Answer({ f, value, onChange }: { f: Field; value: string; onChan
       {f.name} {f.unit} {!f.required && ' (اختياري)'}
       {['مطابقة', 'اختيار', 'نعم أو لا'].includes(f.type) ? (
         <select {...props}>
-          <option value="">اختر</option>
+          <option value="">{translate('اختر')}</option>
           {options.map((o) => (
-            <option key={o}>{o}</option>
+            <option key={o} value={o}>{translate(o)}</option>
           ))}
         </select>
       ) : f.type === 'ملاحظة' ? (

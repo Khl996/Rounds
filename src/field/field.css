@@ -294,3 +294,51 @@
     }
   }
 }
+html[dir='ltr'] .mdn :is(.lucide-chevron-left, .lucide-arrow-left) {
+  transform: scaleX(-1);
+}
+.mdn em {
+  border-radius: 6px;
+  padding: 3px 7px;
+  background: #edf5fb;
+}
+.mdn details summary:has(.lucide-circle-check) svg {
+  color: #0b8063;
+}
+.mdn .line input[type='date'] {
+  padding-inline: 4px;
+}
+.mdn progress {
+  width: 100%;
+  accent-color: #036fa9;
+}
+.mdn figure {
+  break-inside: avoid;
+}
+@media print {
+  .paper td:nth-child(2) {
+    font-size: 9.5pt;
+  }
+  .paper :is(th, td) {
+    padding: 5px;
+  }
+  .paper h1 {
+    margin: 10px 0;
+  }
+}
+.mdn fieldset .line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 44px;
+  margin-block: 12px;
+}
+.mdn fieldset .line img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+}
+.mdn fieldset .sub {
+  border-radius: 12px;
+}
+.mdn fieldset .chips {
+  margin-top: 12px;
+}

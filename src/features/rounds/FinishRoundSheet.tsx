@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React, { useState } from 'react';
 import { Round } from '../../types';
 import { Sheet } from '../../components/ui/Sheet';
@@ -32,13 +33,13 @@ export const FinishRoundSheet: React.FC<FinishRoundSheetProps> = ({ round, obser
 
   return (
     <Sheet
-      title="إنهاء الجولة"
+      title={tr('إنهاء الجولة')}
       onClose={onClose}
       footer={
         <div className="space-y-3">
           {error && <ErrorText>{error}</ErrorText>}
           <Button size="lg" full onClick={finish} disabled={finishing}>
-            {finishing ? 'جارٍ الإنهاء…' : 'إنهاء الجولة'}
+            {finishing ? 'جارٍ الإنهاء…' : tr('إنهاء الجولة')}
           </Button>
         </div>
       }
@@ -60,3 +61,4 @@ export const FinishRoundSheet: React.FC<FinishRoundSheetProps> = ({ round, obser
     </Sheet>
   );
 };
+

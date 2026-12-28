@@ -25,3 +25,20 @@ test('readings respect configured bounds including zero', () => {
   assert.ok(!outside(f, '10'));
   assert.ok(outside(f, '11'));
 });
+import { reportDay, pendingDates } from '../src/field/model.ts';
+test('late completion uses server date in Riyadh, not due date', () => {
+  assert.equal(
+    reportDay({ day: '2026-01-01', created: { toDate: () => new Date('2026-01-10T21:30:00Z') } }),
+    '2026-01-11',
+  );
+});
+test('completed tasks are scoped to the employee and day', () => {
+  const t = { id: 't', active: true, start: '2026-01-01', frequency: 'يوميًا' };
+  assert.deepEqual(pendingDates(t, '2026-01-03', new Set(['a_t_2026-01-03', 'b_t_2026-01-02']), 'a'), [
+    '2026-01-02',
+    '2026-01-01',
+  ]);
+  assert.deepEqual(pendingDates({ ...t, frequency: 'مرة واحدة' }, '2026-11-01', new Set(), 'a'), [
+    '2026-01-01',
+  ]);
+});

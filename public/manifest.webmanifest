@@ -1,0 +1,17 @@
+{
+  "id":"/",
+  "name":"ميدان | الأعمال الميدانية",
+  "short_name":"ميدان",
+  "lang":"ar",
+  "dir":"rtl",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "background_color":"#f8fafc",
+  "theme_color":"#036fa9",
+  "icons":[
+    {"src":"/midan.svg","sizes":"any","type":"image/svg+xml"},
+    {"src":"/midan-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/midan-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

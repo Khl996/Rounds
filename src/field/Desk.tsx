@@ -1,3 +1,5 @@
+import { t as tr, english } from '../language';
+import { Gallery } from './Photos';
 import { useState, useEffect } from 'react';
 import {
   Plus,
@@ -16,6 +18,8 @@ import { useToast } from '../components/ui/Toast';
 import { useRows, jobsWithDefaults } from './data';
 import {
   dateKey,
+  reportDay,
+  pendingDates,
   shift,
   due,
   clock,
@@ -92,25 +96,25 @@ export function Desk({
   const team = admin ? staff.rows.filter((x) => x.active && x.role === 'supervisor') : [];
   const places = [...new Set(locations.map((l) => [l.building, l.name].filter(Boolean).join(' / ')))];
   const templates = f.rows.filter((x) => x.active && (!x.job || x.job === job?.id));
-  const mine = w.rows.filter((x) => x.owner === user.id);
+  const logs = w.rows.map((l) => ({ ...l, day: reportDay(l) }));
+  const mine = logs.filter((x) => x.owner === user.id);
   const truncated = w.rows.length === count || r.rows.length === count;
   const unavailable = blocked || states.some((s) => s !== 'ready') || truncated;
   const tasks = t.rows.filter((x) => x.target === user.id || x.target === 'job:' + job?.id);
-  const pending = tasks.flatMap((task) => {
-    const days =
-      task.frequency === 'مرة واحدة' ? [task.start] : Array.from({ length: 31 }, (_, i) => shift(today, -i));
-    return days
-      .filter(
-        (day) =>
-          day <= today &&
-          due(task, day) &&
-          !mine.some((l) => l.occurrence === user.id + '_' + task.id + '_' + day),
-      )
-      .map((day) => ({ day, task }));
-  });
+  const [historyDays, extend] = useState(31);
+  const completed = new Set(mine.map((l) => l.occurrence));
+  const pending = tasks
+    .flatMap((task) =>
+      pendingDates(task, today, completed, user.id, historyDays).map((day) => ({ task, day })),
+    )
+    .sort((a, b) => b.day.localeCompare(a.day));
+  const olderTasks = tasks.some(
+    (task) => task.active && task.frequency !== 'مرة واحدة' && task.start <= shift(today, -historyDays),
+  );
   const getDay = (val: Round['startedAt']) => dateKey(val instanceof Date ? val : val.toDate());
   const lines: (Line & { owner: string })[] = [
-    ...w.rows.map(({ id, day, kind, location, detail, status, author, owner }) => ({
+    ...logs.map(({ id, day, kind, location, detail, status, author, owner, photos }) => ({
+      photos: photos || [],
       id,
       day,
       kind,
@@ -153,13 +157,14 @@ export function Desk({
         detail: x.description,
       })),
   ];
+  lines.sort((a, b) => b.day.localeCompare(a.day));
   const first = from || today,
     last = to || today;
   const selected = lines.filter((l) => l.day >= first && l.day <= last);
   const own = selected.filter((l) => l.owner === user.id);
   const match = (...parts: string[]) => parts.join(' ').toLowerCase().includes(search.trim().toLowerCase());
   const status = (id: string) => v.rows.find((x) => x.id === id)?.result || 'مرسل';
-  const filtered = w.rows.filter(
+  const filtered = logs.filter(
     (l) =>
       (scope === 'الكل' || l.status === scope) &&
       match(l.author, l.kind, l.detail, l.job, l.location, l.id) &&
@@ -182,35 +187,35 @@ export function Desk({
         <div>
           <small>
             {reports
-              ? 'سجل التقارير'
-              : new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+              ? tr('سجل التقارير')
+              : new Intl.DateTimeFormat(english ? 'en-GB' : 'ar-SA-u-ca-gregory', {
                   timeZone: 'Asia/Riyadh',
                   weekday: 'long',
                   month: 'long',
                   day: 'numeric',
                 }).format(new Date())}
           </small>
-          <h1>{reports ? 'التقارير' : user.fullName}</h1>
-          {!reports && <p>{job?.name || (admin ? 'الإدارة' : 'الأعمال الميدانية')}</p>}
+          <h1>{reports ? tr('التقارير') : user.fullName}</h1>
+          {!reports && <p>{tr(job?.name || '') || (admin ? tr('الإدارة') : tr('الأعمال الميدانية'))}</p>}
         </div>
         {admin && !reports && (
           <button className="sub" onClick={() => configure(true)}>
             <SlidersHorizontal />
-            إعداد العمل
+            {tr('إعداد العمل')}
           </button>
         )}
       </div>
       {states.includes('error') ? (
-        <p role="alert">تعذّر تحميل السجلات. تحقق من الصلاحيات والفهارس.</p>
+        <p role="alert">{tr('تعذّر تحميل السجلات. تحقق من الصلاحيات والفهارس.')}</p>
       ) : states.includes('loading') ? (
-        <p>جارٍ التحميل…</p>
+        <p>{tr('جارٍ التحميل…')}</p>
       ) : states.includes('cache') ? (
-        <p role="alert">بانتظار المزامنة مع الخادم</p>
+        <p role="alert">{tr('بانتظار المزامنة مع الخادم')}</p>
       ) : null}
-      {blocked && <p role="alert">لم يكتمل تحميل الجولات والملاحظات</p>}
+      {blocked && <p role="alert">{tr('لم يكتمل تحميل الجولات والملاحظات')}</p>}
       {truncated && (
         <button className="sub" onClick={() => more(count + 250)}>
-          تحميل المزيد لاستكمال السجل وإتاحة التقارير
+          {tr('تحميل المزيد لاستكمال السجل وإتاحة التقارير')}
         </button>
       )}
       {!reports && (
@@ -218,34 +223,42 @@ export function Desk({
           <div className="action">
             <button className="primary" onClick={() => (active ? openRound() : compose({}))}>
               {active ? <ClipboardList /> : <Plus />}
-              {active ? 'استكمال الجولة' : 'توثيق عمل'}
+              {active ? tr('استكمال الجولة') : tr('توثيق عمل')}
               <ArrowLeft />
             </button>
             <button className="sub" onClick={() => (active ? compose({}) : openRound())}>
               {active ? <Plus /> : <ClipboardCheck />}
-              {active ? 'توثيق عمل' : 'بدء جولة'}
+              {active ? tr('توثيق عمل') : tr('بدء جولة')}
             </button>
           </div>
           {admin && (
             <div className="metrics">
               <button
                 onClick={() => {
+                  start('');
+                  end('');
                   filter('مرسل');
                   openReports();
                 }}
               >
-                <strong>{r.rows.filter((x) => status(x.id) === 'مرسل').length}</strong>بانتظار المراجعة
+                <strong>{r.rows.filter((x) => status(x.id) === 'مرسل').length}</strong>
+                {tr('بانتظار المراجعة')}
               </button>
               <button onClick={openObservations}>
-                <strong>{observations.filter((x) => x.status === 'open').length}</strong>ملاحظات مفتوحة
+                <strong>{observations.filter((x) => x.status === 'open').length}</strong>
+                {tr('ملاحظات مفتوحة')}
               </button>
               <button
                 onClick={() => {
+                  filter('');
+                  start('');
+                  end('');
                   focus('يحتاج متابعة');
                   document.getElementById('work-list')?.scrollIntoView();
                 }}
               >
-                <strong>{w.rows.filter((x) => x.status === 'يحتاج متابعة').length}</strong>تحتاج متابعة
+                <strong>{w.rows.filter((x) => x.status === 'يحتاج متابعة').length}</strong>
+                {tr('تحتاج متابعة')}
               </button>
             </div>
           )}
@@ -255,14 +268,14 @@ export function Desk({
                 <summary className="row">
                   <ClipboardList />
                   <span>
-                    متابعة اليوم
+                    {tr('متابعة اليوم')}
                     <small>
                       {
                         team.filter((u) =>
                           r.rows.some((x) => x.owner === u.id && x.start <= today && x.end >= today),
                         ).length
                       }{' '}
-                      من {team.length} رفعوا تقارير تشمل اليوم
+                      {english ? 'of' : 'من'} {team.length} رفعوا تقارير تشمل اليوم
                     </small>
                   </span>
                   <ChevronLeft />
@@ -282,10 +295,10 @@ export function Desk({
                       <span>
                         {u.fullName}
                         <small>
-                          المهام المنجزة {done.length} من {assigned.length}
+                          {tr('المهام المنجزة')} {done.length} {english ? 'of' : 'من'} {assigned.length}
                         </small>
                       </span>
-                      <em>{submitted ? status(submitted.id) : 'لم يرسل'}</em>
+                      <em>{submitted ? tr(status(submitted.id)) : tr('لم يرسل')}</em>
                     </button>
                   );
                 })}
@@ -294,20 +307,28 @@ export function Desk({
           )}
           {!truncated && !!pending.length && (
             <section>
-              <h2>مهامي · {pending.length}</h2>
+              <h2>
+                {tr('مهامي')} · {pending.length}
+              </h2>
               {pending.map(({ task, day }) => (
                 <button className="row" key={task.id + day} onClick={() => compose({ task, day })}>
                   <ClipboardList />
                   <span>
                     {task.name}
                     <small>
-                      {task.location} {day === today ? 'اليوم' : 'متأخرة · ' + day}
+                      {task.location}{' '}
+                      {day === today ? tr('اليوم') : (english ? 'Overdue · ' : 'متأخرة · ') + day}
                     </small>
                   </span>
                   <ChevronLeft />
                 </button>
               ))}
             </section>
+          )}
+          {olderTasks && !truncated && (
+            <button className="sub" onClick={() => extend(historyDays + 31)}>
+              {english ? 'Check earlier tasks' : 'عرض المهام الأقدم'}
+            </button>
           )}
           {!!templates.length && (
             <div className="chips">
@@ -330,14 +351,14 @@ export function Desk({
           >
             <FilePenLine />
             <span>
-              مراجعة تقرير اليوم
+              {tr('مراجعة تقرير اليوم')}
               <small>
-                أعمال اليوم · {lines.filter((l) => l.day === today && l.owner === user.id).length}
+                {tr('أعمال اليوم')} · {lines.filter((l) => l.day === today && l.owner === user.id).length}
               </small>
             </span>
             <ChevronLeft />
           </button>
-          <h2 id="work-list">{admin ? 'سجل الفريق' : 'سجل أعمالي'}</h2>
+          <h2 id="work-list">{admin ? tr('سجل الفريق') : tr('سجل أعمالي')}</h2>
         </>
       )}
       {reports && (
@@ -352,38 +373,61 @@ export function Desk({
                   end(today);
                 }}
               >
-                {['اليوم', 'آخر أسبوع', 'آخر 30 يوم'][i]}
+                {tr(['اليوم', 'آخر أسبوع', 'آخر 30 يوم'][i])}
               </button>
             ))}
           </div>
           <div className="line">
             <label>
-              من
+              {tr('من')}
               <input type="date" value={first} max={last} onChange={(e) => start(e.target.value)} />
             </label>
             <label>
-              إلى
+              {tr('إلى')}
               <input type="date" value={last} min={first} onChange={(e) => end(e.target.value)} />
             </label>
           </div>
           <button className="primary" disabled={unavailable || !own.length} onClick={() => open()}>
             <FilePenLine />
-            مراجعة وتوقيع · {own.length}
+            {tr('مراجعة وتوقيع')} · {own.length}
           </button>
           {admin && (
             <button className="sub" disabled={!group.length || unavailable} onClick={() => open(true)}>
-              تقرير إنجاز مجمّع · {group.length}
+              {tr('تقرير إنجاز مجمّع')} · {group.length}
             </button>
           )}
-          <h2>{admin ? 'تقارير الفريق' : 'تقاريري الموقعة'}</h2>
+          <h2>{admin ? tr('تقارير الفريق') : tr('تقاريري الموقعة')}</h2>
         </>
+      )}
+      {!reports && (
+        <details>
+          <summary className="row">{english ? 'Filter by date' : 'تصفية حسب التاريخ'}</summary>
+          <div className="line">
+            <label>
+              {tr('من')}
+              <input type="date" value={from} max={to || today} onChange={(e) => start(e.target.value)} />
+            </label>
+            <label>
+              {tr('إلى')}
+              <input type="date" min={from} max={today} value={to} onChange={(e) => end(e.target.value)} />
+            </label>
+            <button
+              onClick={() => {
+                start('');
+                end('');
+              }}
+            >
+              {english ? 'Clear' : 'مسح'}
+            </button>
+          </div>
+        </details>
       )}
       <input
         type="search"
         value={search}
         onChange={(e) => filter(e.target.value)}
-        placeholder="بحث بالاسم أو الرقم أو الموقع"
-        aria-label="بحث"
+        placeholder={tr('بحث بالاسم أو الرقم أو الموقع')}
+        aria-label={tr('بحث')}
       />
       {reports ? (
         <section>
@@ -395,18 +439,18 @@ export function Desk({
                   <bdi>{l.id}</bdi>
                 </small>
               </span>
-              <em>{status(l.id)}</em>
+              <em>{tr(status(l.id))}</em>
               <ChevronLeft />
             </button>
           ))}
-          {!feed.length && <p>لا توجد تقارير مطابقة</p>}
+          {!feed.length && <p>{tr('لا توجد تقارير مطابقة')}</p>}
         </section>
       ) : (
         <>
           <div className="chips">
             {['الكل', 'مكتمل', 'يحتاج متابعة', 'قيد التنفيذ'].map((x) => (
               <button key={x} onClick={() => focus(x)} aria-pressed={scope === x}>
-                {x}
+                {tr(x)}
               </button>
             ))}
           </div>
@@ -416,25 +460,26 @@ export function Desk({
                 <summary className="row">
                   <CheckCircle2 />
                   <span>
-                    {l.kind}
+                    {tr(l.kind)}
                     <small>
                       {admin ? l.author + ' · ' : ''}
                       {l.location} · {l.day === today ? clock(l.created) : l.day}
                     </small>
                   </span>
-                  <em>{l.status}</em>
+                  <em>{tr(l.status)}</em>
                 </summary>
                 <p className="whitespace-pre-wrap">{l.detail}</p>
                 <small>{l.id}</small>
+                <Gallery entry={l.id} photos={l.photos} />
                 {l.owner === user.id && (
                   <button onClick={() => compose({ copy: l })}>
                     <RotateCcw />
-                    تكرار العمل
+                    {tr('تكرار العمل')}
                   </button>
                 )}
               </details>
             ))}
-            {!filtered.length && <p>لا توجد أعمال مطابقة</p>}
+            {!filtered.length && <p>{tr('لا توجد أعمال مطابقة')}</p>}
           </section>
         </>
       )}
@@ -457,7 +502,7 @@ export function Desk({
           last={mine[0]?.location}
           close={(saved) => {
             compose(undefined);
-            if (saved) toast('تم حفظ العمل');
+            if (saved) toast(tr('تم حفظ العمل'));
           }}
         />
       )}
@@ -476,7 +521,7 @@ export function Desk({
           revise={() => show({ previous: view.report })}
           close={(saved) => {
             show(undefined);
-            if (saved) toast('تم الحفظ');
+            if (saved) toast(tr('تم الحفظ'));
           }}
         />
       )}

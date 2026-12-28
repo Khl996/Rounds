@@ -1,3 +1,5 @@
+import { t as tr, english } from '../language';
+import { Gallery } from './Photos';
 import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import { Printer, X } from 'lucide-react';
@@ -35,11 +37,12 @@ export function ReportView({
     [busy, wait] = useState(false),
     [error, fail] = useState('');
   const [items, change] = useState(report?.lines || previous?.lines || lines);
+  const [dirty, mark] = useState(false);
   const [editing, edit] = useState(-1);
   const owner = report || me;
   const editable = !report && !aggregate;
   const cancel = () => {
-    if (!busy && (!note || confirm('إغلاق دون حفظ؟'))) close();
+    if (!busy && ((!note && !dirty) || confirm(tr('إغلاق دون حفظ؟')))) close();
   };
   useBackClose(true, cancel);
   const send = async (result: string) => {
@@ -72,17 +75,17 @@ export function ReportView({
     }
   };
   return createPortal(
-    <div className="paper-wrap" dir="rtl">
+    <div className="paper-wrap" dir={english ? 'ltr' : 'rtl'}>
       <div className="mdn">
         <div className="line no-print">
-          <button aria-label="إغلاق" disabled={busy} onClick={cancel}>
+          <button aria-label={tr('إغلاق')} disabled={busy} onClick={cancel}>
             <X />
           </button>
           <button onClick={() => window.print()}>
-            <Printer /> طباعة / PDF
+            <Printer /> {tr('طباعة / PDF')}
           </button>
         </div>
-        <article className="paper">
+        <article className="paper" dir="rtl" lang="ar">
           <header>
             مستشفى إرادة والصحة النفسية بالقريات
             <br />
@@ -90,7 +93,13 @@ export function ReportView({
           </header>
           <h1>{aggregate ? 'تقرير إنجاز الأعمال' : 'تقرير الأعمال الميدانية'}</h1>
           <p>
-            <bdi dir="ltr">{start}</bdi> — <bdi dir="ltr">{end}</bdi>
+            <bdi dir="ltr">{start}</bdi>
+            {start !== end && (
+              <>
+                {' '}
+                — <bdi dir="ltr">{end}</bdi>
+              </>
+            )}
           </p>
           {!aggregate && (
             <>
@@ -125,6 +134,7 @@ export function ReportView({
                     {l.kind}
                     <br />
                     {l.location}
+                    <Gallery entry={l.id} photos={l.photos} />
                   </td>
                   <td>
                     {editable ? (
@@ -139,7 +149,10 @@ export function ReportView({
                               textAlign: 'start',
                               whiteSpace: 'pre-wrap',
                             }}
-                            onClick={() => edit(i)}
+                            onClick={() => {
+                              mark(true);
+                              edit(i);
+                            }}
                           >
                             {l.detail}
                           </button>
@@ -147,7 +160,7 @@ export function ReportView({
                           <textarea
                             autoFocus
                             onBlur={() => edit(-1)}
-                            aria-label="تفاصيل العمل"
+                            aria-label={tr('تفاصيل العمل')}
                             className="no-print"
                             value={l.detail}
                             onChange={(e) =>
@@ -196,24 +209,24 @@ export function ReportView({
             }}
           >
             <label>
-              {editable ? 'ملخص التقرير' : 'ملاحظة المراجعة'}
+              {editable ? tr('ملخص التقرير') : tr('ملاحظة المراجعة')}
               <textarea value={note} onChange={(e) => set(e.target.value)} />
             </label>
             {editable && (
               <label className="check">
                 <input type="checkbox" required />
-                أقر بصحة البيانات وأوقّع باسمي {me.author}
+                {tr('أقر بصحة البيانات وأوقّع باسمي')} {me.author}
               </label>
             )}
             <button
               className="primary"
               disabled={busy || !items.length || items.some((l) => !l.detail.trim())}
             >
-              {busy ? 'جارٍ الإرسال…' : editable ? 'توقيع وإرسال' : 'اعتماد التقرير'}
+              {busy ? tr('جارٍ الإرسال…') : editable ? tr('توقيع وإرسال') : tr('اعتماد التقرير')}
             </button>
             {report && (
               <button type="button" disabled={busy} onClick={() => send('معاد للتعديل')}>
-                إعادة للتعديل
+                {tr('إعادة للتعديل')}
               </button>
             )}
             {error && <p role="alert">{error}</p>}
@@ -221,7 +234,7 @@ export function ReportView({
         )}
         {review?.result === 'معاد للتعديل' && report?.owner === me.owner && (
           <button className="primary no-print" onClick={revise}>
-            إعداد نسخة مصححة
+            {tr('إعداد نسخة مصححة')}
           </button>
         )}
       </div>

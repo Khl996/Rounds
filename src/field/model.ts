@@ -37,6 +37,7 @@ export type Task = {
   active: boolean;
 };
 export type Entry = {
+  photos?: import('./Photos').Photo[];
   id: string;
   day: string;
   owner: string;
@@ -52,7 +53,10 @@ export type Entry = {
   template: Template | null;
   answers: string[];
 };
-export type Line = Pick<Entry, 'id' | 'day' | 'kind' | 'location' | 'detail' | 'status' | 'author'>;
+export type Line = Pick<
+  Entry,
+  'photos' | 'id' | 'day' | 'kind' | 'location' | 'detail' | 'status' | 'author'
+>;
 export type Report = {
   id: string;
   owner: string;
@@ -92,4 +96,23 @@ export function outside(f: Field, v: string) {
     v !== '' &&
     ((f.min !== '' && Number(v) < Number(f.min)) || (f.max !== '' && Number(v) > Number(f.max)))
   );
+}
+
+// Keep the due date for the completion key. Late work belongs in the report for the day it was done.
+export function reportDay(row: Pick<Entry, 'created' | 'day'>) {
+  return row.created?.toDate ? dateKey(row.created.toDate()) : row.day;
+}
+export function pendingDates(
+  task: Task,
+  today: string,
+  completed: Set<string>,
+  owner: string,
+  lookback = 31,
+) {
+  if (!task.active || task.start > today) return [];
+  const days =
+    task.frequency === 'مرة واحدة'
+      ? [task.start]
+      : Array.from({ length: lookback }, (_, i) => shift(today, -i));
+  return days.filter((day) => due(task, day) && !completed.has(owner + '_' + task.id + '_' + day));
 }

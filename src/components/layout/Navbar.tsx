@@ -1,3 +1,4 @@
+import {t as tr} from '../../language'
 import React from 'react';
 import { FileText, Route, Home, ListChecks, Settings } from 'lucide-react';
 
@@ -15,8 +16,8 @@ export function getNavItems(isAdmin: boolean, openCount: number): NavItem[] {
     {id:'field',label:'الرئيسية',icon:Home},
     {id:'home',label:'الجولات',icon:Route},
     {id:'reports',label:'التقارير',icon:FileText},
-    { id: 'observations', label: 'الملاحظات', icon: ListChecks, badge: openCount },
-    ...(isAdmin ? [{ id: 'admin' as const, label: 'الإدارة', icon: Settings }] : []),
+    { id: 'observations', label: tr('الملاحظات'), icon: ListChecks, badge: openCount },
+    ...(isAdmin ? [{ id: 'admin' as const, label: tr('الإدارة'), icon: Settings }] : []),
   ];
 }
 
@@ -51,7 +52,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ items, currentTab, onTabCh
                 </span>
               )}
             </span>
-            {item.label}
+            {tr(item.label)}
           </button>
         );
       })}
